@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: click-tecnologico-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: yarn install && yarn build
+    startCommand: node dist/main
+    envVars:
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"

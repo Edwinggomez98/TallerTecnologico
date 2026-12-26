@@ -1,0 +1,41 @@
+<div class="fixed top-5 right-0 left-0 z-overlay text-center xs:right-5 xs:left-auto xs:text-right">
+  <app-notification *ngIf="notification$ | async as notification"
+                    [message]="notification.message"
+                    [type]="notification.type"></app-notification>
+</div>
+
+<!-- Overlay global de sesión: cubre la espera de /auth/me y los errores de conexión.
+     Reemplaza la pantalla negra: mientras el guard resuelve /me el usuario ve
+     "Verificando sesión…" y, si el servidor no responde, un botón de reintentar. -->
+@if (sessionState() === 'checking' || sessionState() === 'error') {
+  <div class="fixed inset-0 z-[120] flex items-center justify-center bg-bg-main/95 px-6 backdrop-blur-sm"
+       role="status" aria-live="polite">
+    @if (sessionState() === 'checking') {
+      <div class="flex flex-col items-center gap-4 text-center">
+        <div class="h-12 w-12 animate-spin rounded-full border-4 border-brand-500/20 border-t-brand-500"
+             aria-hidden="true"></div>
+        <p class="text-sm font-semibold text-text-main/80">Verificando sesión…</p>
+        <p class="text-xs text-text-main/40">Conectando con el servidor</p>
+      </div>
+    } @else {
+      <div class="flex flex-col items-center gap-4 text-center">
+        <div class="grid h-14 w-14 place-items-center rounded-full bg-red-500/10" aria-hidden="true">
+          <svg class="h-7 w-7 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+          </svg>
+        </div>
+        <p class="text-sm font-semibold text-text-main">No pudimos conectar con el servidor</p>
+        <p class="max-w-xs text-xs leading-relaxed text-text-main/50">
+          El servidor puede estar iniciándose o la conexión se interrumpió.
+          Revisa tu conexión e inténtalo de nuevo.
+        </p>
+        <button type="button" class="btn btn-primary mt-1" (click)="retryConnection()">
+          Reintentar conexión
+        </button>
+      </div>
+    }
+  </div>
+}
+
+<router-outlet></router-outlet>

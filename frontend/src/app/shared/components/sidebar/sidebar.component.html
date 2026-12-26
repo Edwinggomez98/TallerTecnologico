@@ -1,0 +1,151 @@
+<div
+  class="sidebar-backdrop"
+  [class.sidebar-backdrop--visible]="sidebarOpen$ | async"
+  (click)="close()"
+  aria-hidden="true"
+></div>
+
+<aside
+  class="sidebar"
+  [class.sidebar--open]="sidebarOpen$ | async"
+  aria-label="Navegación principal"
+>
+  <div class="sidebar__top">
+    <div class="sidebar__heading">
+      <p class="sidebar__eyebrow">Navegación</p>
+      <h2 class="sidebar__title">Módulos</h2>
+    </div>
+    <button type="button" class="sidebar__close" (click)="close()" aria-label="Cerrar menú">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <nav class="sidebar__nav">
+    @for (item of navItems; track item.label) {
+      @if (item.path) {
+        <a
+          class="nav-item"
+          [routerLink]="item.path"
+          routerLinkActive="nav-item--active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          (click)="onNavigate()"
+        >
+          <span class="nav-item__icon" aria-hidden="true">
+            @switch (item.icon) {
+              @case ('home') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" />
+                </svg>
+              }
+              @case ('sales') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7h16v12H4z" />
+                  <path d="M8 7V5a4 4 0 0 1 8 0v2" />
+                  <path d="M9 12h6" />
+                </svg>
+              }
+              @case ('inventory') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8h16v11H4z" />
+                  <path d="M4 8 12 3l8 5" />
+                  <path d="M12 12v7" />
+                </svg>
+              }
+              @case ('service') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.1 2.1-2.9-.9-.9-2.9 2.1-2.1z" />
+                </svg>
+              }
+              @case ('cash') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="6" width="18" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path d="M7 12h.01M17 12h.01" />
+                </svg>
+              }
+              @case ('reports') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19V5" />
+                  <path d="M4 19h16" />
+                  <path d="M8 15v-4M12 15V8M16 15v-6" />
+                </svg>
+              }
+              @case ('settings') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                </svg>
+              }
+            }
+          </span>
+          <span class="nav-item__label">{{ item.label }}</span>
+        </a>
+      } @else {
+        <button type="button" class="nav-item nav-item--soon" disabled title="Próximamente">
+          <span class="nav-item__icon" aria-hidden="true">
+            @switch (item.icon) {
+              @case ('home') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z" />
+                </svg>
+              }
+              @case ('sales') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7h16v12H4z" />
+                  <path d="M8 7V5a4 4 0 0 1 8 0v2" />
+                  <path d="M9 12h6" />
+                </svg>
+              }
+              @case ('inventory') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 8h16v11H4z" />
+                  <path d="M4 8 12 3l8 5" />
+                  <path d="M12 12v7" />
+                </svg>
+              }
+              @case ('service') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.1 2.1-2.9-.9-.9-2.9 2.1-2.1z" />
+                </svg>
+              }
+              @case ('cash') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="6" width="18" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path d="M7 12h.01M17 12h.01" />
+                </svg>
+              }
+              @case ('reports') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19V5" />
+                  <path d="M4 19h16" />
+                  <path d="M8 15v-4M12 15V8M16 15v-6" />
+                </svg>
+              }
+              @case ('settings') {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                </svg>
+              }
+            }
+          </span>
+          <span class="nav-item__label">{{ item.label }}</span>
+          <span class="nav-item__badge">Pronto</span>
+        </button>
+      }
+    }
+  </nav>
+
+  <div class="sidebar__footer">
+    <div class="sidebar-card">
+      <p class="sidebar-card__title">Estado del sistema</p>
+      <p class="sidebar-card__text">
+        <span class="status-dot" aria-hidden="true"></span>
+        Operativo
+      </p>
+    </div>
+  </div>
+</aside>

@@ -1,0 +1,15 @@
+/* Los estilos se manejan con Tailwind (ver caja.component.css). */
+
+/* ===== Móvil: columna de Acciones siempre visible (sticky right) =====
+   En pantallas < 640px la tabla scrollea horizontalmente;
+   la última columna (editar/saldar/eliminar) permanece fija a la derecha. */
+@media (max-width: 639px) {
+  .overflow-x-auto thead th:last-child:not([colspan]),
+  .overflow-x-auto tbody td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    @apply bg-bg-surface;
+    box-shadow: -6px 0 8px rgb(var(--color-shadow) / 0.18);
+  }
+}

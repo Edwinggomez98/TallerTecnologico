@@ -1,0 +1,221 @@
+<header class="app-header bg-bg-surface/90 text-text-main">
+  <div class="app-header__left">
+    <button
+      type="button"
+      class="icon-btn icon-btn--menu"
+      (click)="toggleSidebar()"
+      aria-label="Abrir o cerrar menú de navegación"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    </button>
+
+    <a routerLink="/dashboard" class="brand" aria-label="Ir al dashboard">
+      <span class="brand__mark" aria-hidden="true">
+        <img src="favicon.svg" alt="" width="34" height="34" />
+      </span>
+      <span class="brand__text">
+        <span class="brand__name">Taller Tecnológico</span>
+        <span class="brand__tag">Panel</span>
+      </span>
+    </a>
+  </div>
+
+  <div class="app-header__center">
+    <div class="search-shell">
+      <svg class="search-shell__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+
+      <input
+        #searchInputDesktop
+        class="search-shell__input"
+        type="text"
+        inputmode="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Buscar productos, órdenes, deudas…"
+        aria-label="Buscar en todo el sistema"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="global-search-list-desktop"
+        [attr.aria-expanded]="abierto()"
+        [attr.aria-activedescendant]="indiceActivo() >= 0 ? 'global-search-item-' + indiceActivo() : null"
+        [value]="termino()"
+        (input)="onInput($event)"
+        (focus)="onFocus()"
+        (keydown)="onKeydown($event)"
+      />
+
+      @if (cargando()) {
+        <span class="search-spinner" aria-hidden="true"></span>
+      }
+
+      @if (termino()) {
+        <button
+          type="button"
+          class="search-clear"
+          aria-label="Limpiar búsqueda"
+          (mousedown)="$event.preventDefault()"
+          (click)="limpiar($event)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      }
+
+      @if (abierto() && !busquedaMovilAbierta()) {
+        <ng-container
+          [ngTemplateOutlet]="listaResultados"
+          [ngTemplateOutletContext]="{ id: 'global-search-list-desktop' }"
+        />
+      }
+    </div>
+  </div>
+
+  <div class="app-header__right">
+    <button
+      type="button"
+      class="icon-btn icon-btn--search"
+      aria-label="Abrir búsqueda"
+      title="Buscar (Ctrl+K)"
+      [attr.aria-expanded]="busquedaMovilAbierta()"
+      (click)="toggleBusquedaMovil()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+    </button>
+
+    <button type="button" class="icon-btn" aria-label="Notificaciones" title="Notificaciones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9" />
+        <path d="M10 20a2 2 0 0 0 4 0" />
+      </svg>
+      <span class="icon-btn__dot" aria-hidden="true"></span>
+    </button>
+
+    <div class="user-chip" title="Sesión activa">
+      <span class="user-chip__avatar" aria-hidden="true">{{ getInitials(currentUser()?.nombreCompleto) }}</span>
+      <span class="user-chip__meta">
+        <span class="user-chip__name">{{ currentUser()?.nombreCompleto || 'Usuario' }}</span>
+        <span class="user-chip__role">{{ getRoleAccessLevel(currentUser()?.rol) }}</span>
+      </span>
+    </div>
+
+    <button type="button" class="btn-logout" (click)="logout()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 7V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-2" />
+        <path d="M15 12H3m0 0 3-3m-3 3 3 3" />
+      </svg>
+      <span>Salir</span>
+    </button>
+  </div>
+
+  @if (busquedaMovilAbierta()) {
+    <div class="app-header__mobile-search">
+      <div class="search-shell">
+        <svg class="search-shell__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+
+        <input
+          #searchInputMobile
+          class="search-shell__input"
+          type="text"
+          inputmode="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Buscar productos, órdenes, deudas…"
+          aria-label="Buscar en todo el sistema"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="global-search-list-mobile"
+          [attr.aria-expanded]="abierto()"
+          [attr.aria-activedescendant]="indiceActivo() >= 0 ? 'global-search-item-' + indiceActivo() : null"
+          [value]="termino()"
+          (input)="onInput($event)"
+          (focus)="onFocus()"
+          (keydown)="onKeydown($event)"
+        />
+
+        @if (cargando()) {
+          <span class="search-spinner" aria-hidden="true"></span>
+        }
+
+        @if (termino()) {
+          <button
+            type="button"
+            class="search-clear"
+            aria-label="Limpiar búsqueda"
+            (mousedown)="$event.preventDefault()"
+            (click)="limpiar($event)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        }
+
+        @if (abierto()) {
+          <ng-container
+            [ngTemplateOutlet]="listaResultados"
+            [ngTemplateOutletContext]="{ id: 'global-search-list-mobile' }"
+          />
+        }
+      </div>
+    </div>
+  }
+</header>
+
+<ng-template #listaResultados let-listId="id">
+  <div class="search-dropdown" [id]="listId" role="listbox" aria-label="Resultados de búsqueda" [attr.aria-busy]="cargando()">
+    @if (items().length > 0) {
+      @for (grupo of grupos(); track grupo.id) {
+        <div class="search-group" role="group" [attr.aria-label]="grupo.titulo">
+          <div class="search-group__title">{{ grupo.titulo }}</div>
+
+          @for (item of grupo.items; track item.key) {
+            <button
+              type="button"
+              class="search-result"
+              [class.search-result--active]="indiceActivo() === item.indice"
+              [id]="'global-search-item-' + item.indice"
+              role="option"
+              [attr.aria-selected]="indiceActivo() === item.indice"
+              (mouseenter)="indiceActivo.set(item.indice)"
+              (click)="seleccionar(item)"
+            >
+              <span class="search-result__body">
+                <span class="search-result__title">{{ item.titulo }}</span>
+                <span class="search-result__subtitle">{{ item.subtitulo }}</span>
+              </span>
+              @if (item.meta) {
+                <span class="search-result__meta">{{ item.meta }}</span>
+              }
+            </button>
+          }
+
+          <button type="button" class="search-group__all" (click)="verTodos(grupo)">
+            {{ grupo.verTodosLabel }}
+          </button>
+        </div>
+      }
+    } @else if (cargando()) {
+      <div class="search-dropdown__state">Buscando…</div>
+    } @else {
+      <div class="search-dropdown__state">
+        @if (errorBusqueda()) {
+          No se pudo buscar. Intenta de nuevo.
+        } @else {
+          Sin resultados para «{{ termino() }}»
+        }
+      </div>
+    }
+  </div>
+</ng-template>

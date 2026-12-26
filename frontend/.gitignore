@@ -1,0 +1,27 @@
+# compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# node_modules
+/node_modules
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.cproject
+.settings/
+*.sublime-workspace
+*.sublime-project
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Miscellaneous
+/.angular
+.DS_Store
+Thumbs.db

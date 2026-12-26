@@ -1,0 +1,719 @@
+<div class="flex flex-col gap-4">
+  <!-- Resumen -->
+  <app-stat-grid [smCols]="3" [lgCols]="3" ariaLabel="Resumen de deudas">
+    <article class="kpi-compact border-emerald-500/25 bg-emerald-500/5">
+      <p class="text-xs font-medium text-text-main/60">
+        Le deben a la tienda (pendiente)
+      </p>
+      <div>
+        <p class="text-xl font-extrabold text-emerald-300">
+          $ {{ totalEntranteUsd | number: "1.2-2" }}
+        </p>
+        <p class="mt-0.5 text-xs text-text-main/40">Normalizado a USD</p>
+      </div>
+    </article>
+    <article class="kpi-compact border-red-500/25 bg-red-500/5">
+      <p class="text-xs font-medium text-text-main/60">
+        La tienda debe (pendiente)
+      </p>
+      <div>
+        <p class="text-xl font-extrabold text-red-300">
+          $ {{ totalSalienteUsd | number: "1.2-2" }}
+        </p>
+        <p class="mt-0.5 text-xs text-text-main/40">Normalizado a USD</p>
+      </div>
+    </article>
+    <article class="kpi-compact">
+      <p class="text-xs font-medium text-text-main/60">
+        Neto a favor de la tienda
+      </p>
+      <div>
+        <p
+          class="text-xl font-extrabold"
+          [class]="netoUsd >= 0 ? 'text-emerald-300' : 'text-red-300'"
+        >
+          {{ netoUsd | number: "1.2-2" }} USD
+        </p>
+        <p class="mt-0.5 text-xs text-text-main/40">
+          @if (netoUsd >= 0) {
+            Positivo: la tienda debería recibir
+          } @else {
+            Negativo: la tienda debe más de lo que le deben
+          }
+        </p>
+      </div>
+    </article>
+  </app-stat-grid>
+  @if (tasasPorUSD) {
+    <p class="text-xs text-text-main/50">
+      Tasas por USD:
+      USD {{ tasasPorUSD.USD | number: "1.2-2" }} ·
+      USDT {{ tasasPorUSD.USDT | number: "1.2-2" }} ·
+      Bs {{ tasasPorUSD.Bs | number: "1.2-2" }} ·
+      COP {{ tasasPorUSD.COP | number: "1.2-2" }}
+    </p>
+  }
+
+  <!-- Barra de acciones y filtros -->
+  <section class="rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <div
+      class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+    >
+      <div>
+        <h2 class="text-lg font-bold text-text-main">Deudas</h2>
+        <p class="text-sm text-text-main/50">
+          Registro de deudores y acreedores. Al pagar, puedes elegir si registrarlo en caja.
+        </p>
+      </div>
+    </div>
+
+    <div class="toolbar flex-wrap items-end mt-4">
+      <div class="flex flex-col gap-1">
+        <label class="text-xs text-text-main/60 font-medium">Deudor / Acreedor</label>
+        <div class="relative">
+          <svg
+            class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-main/40"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="filtroContraparte"
+            (ngModelChange)="aplicarFiltros()"
+            placeholder="Buscar por nombre..."
+            maxlength="150"
+            class="input input--sm pl-9"
+          />
+        </div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs text-text-main/60 font-medium">Tipo</label>
+        <select
+          [(ngModel)]="filtroTipo"
+          (ngModelChange)="aplicarFiltros()"
+          class="input input--sm"
+        >
+          <option value="">Todos</option>
+          @for (t of TIPOS_DEUDA; track t) {
+            <option [value]="t">{{ tipoLabel(t) }}</option>
+          }
+        </select>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="flex items-center gap-2 cursor-pointer mt-5">
+          <input type="checkbox" [(ngModel)]="mostrarSaldadas" (change)="cargarDeudas()" class="rounded border-border bg-surface-darker">
+          <span class="text-xs text-text-main/60 font-medium">Mostrar saldadas</span>
+        </label>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs text-text-main/60 font-medium">Desde</label>
+        <input
+          type="date"
+          [(ngModel)]="filtroDesde"
+          (ngModelChange)="aplicarFiltros()"
+          class="input input--sm"
+        />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs text-text-main/60 font-medium">Hasta</label>
+        <input
+          type="date"
+          [(ngModel)]="filtroHasta"
+          (ngModelChange)="aplicarFiltros()"
+          class="input input--sm"
+        />
+      </div>
+      <button
+        type="button"
+        (click)="limpiarFiltros()"
+        class="btn btn-ghost px-3 py-2 text-xs"
+      >
+        <svg
+          class="w-3.5 h-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+          />
+        </svg>
+        Limpiar
+      </button>
+      <button
+        type="button"
+        (click)="abrirModal('registrar')"
+        class="btn btn-primary ml-auto shrink-0 px-4 py-2.5"
+      >
+        <svg
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Nueva Deuda
+      </button>
+    </div>
+  </section>
+
+  <!-- Enlace al movimiento de caja recién creado al saldar -->
+  @if (movimientoReciente) {
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+      <p>
+        Pago de <strong>{{ movimientoReciente.contraparte }}</strong> registrado en caja.
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <app-entity-id [id]="movimientoReciente.movimientoId" />
+        <a
+          routerLink="/caja"
+          [queryParams]="{ tab: 'caja', movimiento: movimientoReciente.movimientoId }"
+          class="font-semibold underline underline-offset-2 hover:text-emerald-100"
+        >
+          Ver movimiento en caja →
+        </a>
+      </div>
+    </div>
+  }
+
+  <!-- Conteo / estado de carga -->
+  <section class="rounded-2xl border border-border bg-card px-4 py-4 sm:px-5">
+    @if (cargando) {
+      <div class="flex items-center gap-3">
+        <span
+          class="w-5 h-5 rounded-full border-2 border-cyan-500/30 border-t-cyan-accent animate-spin"
+          aria-hidden="true"
+        ></span>
+        <p class="text-sm text-text-main/60 font-medium">Cargando deudas...</p>
+      </div>
+    } @else {
+      <p class="text-sm text-text-main/50">
+        {{ deudas.length }} registro(s) ·
+        <span class="text-amber-300">{{ pendientes.length }} pendiente(s)</span>
+      </p>
+    }
+  </section>
+
+  <!-- Acordeones -->
+  <div class="flex flex-col gap-3">
+    @if (!cargando && getDeudoresAgrupados().length === 0) {
+      <div class="rounded-2xl border border-border bg-card p-10 text-center text-sm text-text-main/50">
+        No hay deudas que coincidan con los filtros.
+      </div>
+    }
+    @for (deudor of getDeudoresAgrupados(); track deudor.key) {
+      <div class="rounded-2xl border border-border bg-card overflow-hidden">
+        <button 
+          (click)="toggleAcordeon(deudor.key)"
+          class="w-full flex items-center justify-between p-4 sm:p-5 hover:bg-surface-darker/20 transition-colors"
+        >
+          <div class="text-left">
+            <h3 class="font-bold text-text-main flex items-center gap-2">
+              {{ deudor.contraparte }}
+              <span class="text-sm font-semibold" [class]="deudor.netoUsd >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                ({{ deudor.netoUsd >= 0 ? '+' : '' }}{{ deudor.netoUsd | number: '1.2-2' }} 
+                {{ deudor.netoUsd >= 0 ? 'a favor de la tienda' : 'la tienda debe' }})
+              </span>
+            </h3>
+            <div class="flex items-center gap-3 mt-1 flex-wrap text-xs">
+              @if (deudor.salienteUsd > 0) {
+                <span class="text-red-300">La tienda debe {{ deudor.salienteUsd | number: '1.2-2' }} USD</span>
+              }
+              @if (deudor.salienteUsd > 0 && deudor.entranteUsd > 0) {
+                <span class="text-text-main/50">·</span>
+              }
+              @if (deudor.entranteUsd > 0) {
+                <span class="text-emerald-300">Se le debe a la tienda {{ deudor.entranteUsd | number: '1.2-2' }} USD</span>
+              }
+              @if (deudor.salienteUsd === 0 && deudor.entranteUsd === 0) {
+                <span class="text-text-main/50">Sin saldo pendiente</span>
+              }
+            </div>
+          </div>
+          <svg class="h-5 w-5 text-text-main/40 transition-transform" [class.rotate-180]="isExpanded(deudor.key)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+
+        @if (isExpanded(deudor.key)) {
+          <div class="px-4 pb-4 sm:px-5 sm:pb-5 border-t border-border pt-3">
+            <!-- MÓVIL: una tarjeta por deuda -->
+            <div class="space-y-2 md:hidden">
+              @for (d of deudor.deudasVisibles; track d.id) {
+                <article class="row-card" [class.opacity-60]="d.saldada">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="row-card__meta whitespace-nowrap">{{ formatFecha(d.fecha) }}</p>
+                    <p
+                      class="whitespace-nowrap text-base font-bold"
+                      [class.text-red-600]="!d.saldada"
+                      [class.text-green-600]="d.saldada"
+                    >
+                      {{ d.monto | number: "1.2-2" }} {{ d.moneda }}
+                    </p>
+                  </div>
+                  <p class="mt-1.5 line-clamp-3 text-sm text-text-main" [class.line-through]="d.saldada">
+                    {{ d.notas || 'Sin notas' }}
+                  </p>
+                  <p class="mt-1 truncate text-xs text-text-main/60">
+                    @if (d.tipo === "ENTRANTE") {
+                      <span class="text-emerald-700">Le deben</span>
+                    } @else {
+                      <span class="text-red-600">La tienda debe</span>
+                    }
+                    · {{ d.usuario?.nombreCompleto || "-" }}
+                  </p>
+                  <div class="mt-1.5 flex items-center gap-1.5 text-xs text-text-main/50">
+                    <span>ID</span>
+                    <app-entity-id [id]="d.id" [clickable]="true" (idClick)="abrirDetalle(d)" />
+                  </div>
+                  <div class="mt-2.5 flex items-center gap-2 border-t border-border pt-2.5">
+                    <button
+                      type="button"
+                      (click)="abrirModal('editar', d)"
+                      title="Editar registro"
+                      [attr.aria-label]="'Editar deuda de ' + deudor.key"
+                      class="btn-icon h-11 w-11 border-border bg-bg-surface text-text-main/70 hover:border-cyan-500/40 hover:text-cyan-accent"
+                    >
+                      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" /></svg>
+                    </button>
+                    @if (!d.saldada) {
+                      <button
+                        type="button"
+                        (click)="marcarSaldada(d)"
+                        title="Marcar como saldada"
+                        [attr.aria-label]="'Marcar como saldada la deuda de ' + deudor.key"
+                        class="btn-icon h-11 w-11 border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20"
+                      >
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        (click)="marcarSaldada(d)"
+                        title="Reactivar deuda"
+                        [attr.aria-label]="'Reactivar la deuda de ' + deudor.key"
+                        class="btn-icon h-11 w-11 border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20"
+                      >
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                      </button>
+                    }
+                  </div>
+                </article>
+              } @empty {
+                <app-empty-state icon="inbox" title="Sin deudas registradas" />
+              }
+            </div>
+
+            <!-- ESCRITORIO: tabla original -->
+            <div class="table-wrap overflow-x-auto max-h-[320px] hidden md:block">
+                <table class="table-compact min-w-[300px]">
+                  <thead class="text-text-main/50 text-xs">
+                    <tr>
+                      <th class="text-left pb-2">Fecha</th>
+                      <th class="text-left pb-2">ID</th>
+                      <th class="text-left pb-2">Descripción</th>
+                      <th class="text-right pb-2">Monto</th>
+                      <th class="text-right pb-2">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/50">
+                    @for (d of deudor.deudasVisibles; track d.id) {
+                      <tr [class.opacity-50]="d.saldada" [class.line-through]="d.saldada">
+                        <td class="py-2.5 align-top text-text-main/80 text-xs whitespace-nowrap">{{ formatFecha(d.fecha) }}</td>
+                        <td class="py-2.5 align-top whitespace-nowrap">
+                          <app-entity-id [id]="d.id" [clickable]="true" (idClick)="abrirDetalle(d)" />
+                        </td>
+                        <td class="py-2.5 align-top">
+                          <p class="text-text-main">{{ d.notas || 'Sin notas' }}</p>
+                          <p class="text-xs text-text-main/45 mt-0.5">
+                            @if (d.tipo === "ENTRANTE") {
+                              <span class="text-emerald-300/80">Le deben</span>
+                            } @else {
+                              <span class="text-red-300/80">La tienda debe</span>
+                            }
+                            · {{ d.usuario?.nombreCompleto || "-" }}
+                          </p>
+                        </td>
+                        <td class="py-2.5 align-top text-right font-medium whitespace-nowrap" [class.text-red-400]="!d.saldada" [class.text-green-400]="d.saldada">
+                          {{ d.monto | number: "1.2-2" }} {{ d.moneda }}
+                        </td>
+                        <td class="py-2.5 align-top">
+                          <div class="flex items-center justify-end gap-1.5">
+                            <button type="button" (click)="abrirModal('editar', d)" title="Editar registro" class="btn-icon border-border bg-surface-darker/50 text-text-main/70 hover:border-cyan-500/40 hover:text-cyan-accent">
+                              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" /></svg>
+                            </button>
+                            @if (!d.saldada) {
+                              <button type="button" (click)="marcarSaldada(d)" title="Marcar como saldada" class="btn-icon border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                              </button>
+                            } @else {
+                              <button type="button" (click)="marcarSaldada(d)" title="Reactivar deuda" class="btn-icon border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                              </button>
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
+
+<!-- ==================== MODAL: DETALLE DE DEUDA ==================== -->
+@if (deudaDetalle || deudaDetalleCargando) {
+  <app-modal
+    title="Detalle de la deuda"
+    subtitle="Registro informativo (solo lectura)"
+    ariaLabel="Detalle de la deuda"
+    size="md"
+    (closed)="cerrarDetalle()"
+  >
+    @if (deudaDetalleCargando) {
+      <div class="flex justify-center py-8">
+        <span class="h-7 w-7 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      </div>
+    } @else if (deudaDetalle) {
+      <div class="flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-darker/40 px-4 py-3">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-text-main/50">{{ tipoLabel(deudaDetalle.tipo) }}</p>
+            <p class="text-2xl font-extrabold" [class]="deudaDetalle.tipo === 'ENTRANTE' ? 'text-emerald-300' : 'text-red-300'">
+              {{ deudaDetalle.monto | number: '1.2-2' }}
+              <span class="text-sm font-semibold text-text-main/60">{{ deudaDetalle.moneda }}</span>
+            </p>
+          </div>
+          <span class="badge-status" [class]="deudaDetalle.saldada ? 'badge-success' : 'badge-warning'">
+            {{ deudaDetalle.saldada ? 'Saldada' : 'Pendiente' }}
+          </span>
+        </div>
+
+        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">ID de la deuda</dt>
+            <dd class="mt-0.5"><app-entity-id [id]="deudaDetalle.id" /></dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Contraparte</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ deudaDetalle.contraparte }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Fecha</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ formatFecha(deudaDetalle.fecha) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Registrada por</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">
+              {{ deudaDetalle.usuario?.nombreCompleto || deudaDetalle.usuario?.username || '—' }}
+            </dd>
+          </div>
+        </dl>
+
+        <div>
+          <p class="text-xs uppercase tracking-wider text-text-main/50">Notas</p>
+          <p class="mt-0.5 rounded-xl border border-border bg-surface-darker/40 px-3 py-2 text-sm text-text-main/85">
+            {{ deudaDetalle.notas || 'Sin notas' }}
+          </p>
+        </div>
+
+        <div>
+          <p class="text-xs uppercase tracking-wider text-text-main/50">Pagos registrados en caja</p>
+          @if (pagosDeuda.length) {
+            <ul class="mt-1 divide-y divide-border rounded-xl border border-border">
+              @for (mov of pagosDeuda; track mov.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <div>
+                    <p class="font-semibold" [class]="mov.tipo.startsWith('INGRESO') ? 'text-emerald-300' : 'text-red-300'">
+                      {{ mov.tipo.startsWith('INGRESO') ? '+' : '-' }}{{ mov.monto | number: '1.2-2' }} {{ mov.moneda }}
+                    </p>
+                    <p class="text-xs text-text-main/55">{{ mov.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ metodoLabel(mov.metodoPago) }}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <app-entity-id [id]="mov.id" />
+                    <a
+                      routerLink="/caja"
+                      [queryParams]="{ tab: 'caja', movimiento: mov.id }"
+                      (click)="cerrarDetalle()"
+                      class="text-xs font-semibold text-cyan-accent hover:underline"
+                    >Ver en caja</a>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="mt-1 rounded-xl border border-dashed border-border px-3 py-2 text-sm text-text-main/50">
+              Esta deuda no tiene movimientos de caja asociados.
+            </p>
+          }
+        </div>
+      </div>
+    }
+  </app-modal>
+}
+
+<!-- ==================== MODAL: CONFIRMAR PAGO ==================== -->
+@if (deudaPagando; as deuda) {
+  <app-modal title="Confirmar pago de deuda" size="md" [closable]="!guardandoPago" (closed)="cerrarPago()">
+    <form [formGroup]="pagoForm" (ngSubmit)="confirmarPago()" class="flex flex-col gap-4">
+      <p class="text-sm text-text-main">
+        ¿Marcar como pagada la deuda de <strong>{{ deuda.contraparte }}</strong>
+        por <strong>{{ deuda.monto | number: '1.2-2' }} {{ deuda.moneda }}</strong>?
+      </p>
+      <div>
+        <label for="registrar-deuda-caja" class="block text-sm font-semibold text-text-main mb-2">Registrar en caja</label>
+        <select id="registrar-deuda-caja" formControlName="registrarEnCaja" class="w-full rounded-xl border border-border bg-surface-darker text-text-main px-3 py-2.5">
+          <option [ngValue]="false">No, solo marcar como pagada</option>
+          <option [ngValue]="true">Sí, registrar el pago en caja</option>
+        </select>
+      </div>
+      @if (pagoForm.value.registrarEnCaja) {
+        <p class="text-sm text-text-main/70">
+          Se registrará {{ deuda.monto | number: '1.2-2' }} {{ deuda.moneda }}
+          como <strong>{{ deuda.tipo === 'ENTRANTE' ? 'ingreso' : 'egreso' }}</strong>
+          por la deuda de {{ deuda.contraparte }} en la caja compartida.
+        </p>
+        <div>
+          <label for="metodo-pago-deuda" class="block text-sm font-semibold text-text-main mb-2">Método de pago</label>
+          <select id="metodo-pago-deuda" formControlName="metodoPago" class="w-full rounded-xl border border-border bg-surface-darker text-text-main px-3 py-2.5">
+            @for (metodo of METODOS_PAGO; track metodo) {
+              <option [value]="metodo">{{ metodoLabel(metodo) }}</option>
+            }
+          </select>
+        </div>
+      } @else {
+        <p class="text-sm text-text-main/60">No se creará ningún movimiento ni se modificará el saldo de caja.</p>
+      }
+      <div class="flex justify-end gap-3">
+        <button type="button" (click)="cerrarPago()" [disabled]="guardandoPago" class="rounded-xl border border-border px-4 py-2 text-text-main disabled:opacity-50">Cancelar</button>
+        <button type="submit" [disabled]="guardandoPago || pagoForm.invalid" class="rounded-xl bg-brand-600 px-4 py-2 text-white disabled:opacity-50">
+          {{ guardandoPago ? 'Guardando…' : 'Confirmar pago' }}
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: REGISTRAR / EDITAR DEUDA ==================== -->
+@if (modalActivo) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
+      (click)="cerrarModal()"
+    ></div>
+
+    <div
+      class="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6"
+    >
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-bold text-text-main">
+          {{ deudaEditando ? "Editar Deuda" : "Nueva Deuda" }}
+        </h2>
+        <button
+          type="button"
+          (click)="cerrarModal()"
+          class="p-2 -m-1 text-text-main/60 hover:text-text-main/85 transition-colors"
+        >
+          <svg
+            class="w-5 h-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-sm text-text-main/60 mb-4">
+        Crear o editar este registro no modifica caja. Al marcarlo como pagado,
+        podrás elegir si registrar el ingreso o egreso.
+      </p>
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="guardar()"
+        class="flex flex-col gap-4"
+      >
+        <!-- Tipo -->
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            >Tipo *</label
+          >
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="form.patchValue({ tipo: 'ENTRANTE' })"
+              [class]="
+                form.get('tipo')?.value === 'ENTRANTE'
+                  ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                  : 'border-border bg-surface-darker/50 text-text-main/75'
+              "
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+            >
+              <svg
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M7 17 17 7M7 7h10v10" />
+              </svg>
+              Entrante
+            </button>
+            <button
+              type="button"
+              (click)="form.patchValue({ tipo: 'SALIENTE' })"
+              [class]="
+                form.get('tipo')?.value === 'SALIENTE'
+                  ? 'border-red-500/50 bg-red-500/15 text-red-300'
+                  : 'border-border bg-surface-darker/50 text-text-main/75'
+              "
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+            >
+              <svg
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M7 7l10 10M17 7v10H7" />
+              </svg>
+              Saliente
+            </button>
+          </div>
+          <p class="text-xs text-text-main/40 mt-1.5">
+            Entrante: le deben a la tienda · Saliente: la tienda debe
+          </p>
+        </div>
+
+        <!-- Contraparte -->
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            >Deudor / Acreedor *</label
+          >
+          <input
+            type="text"
+            formControlName="contraparte"
+            maxlength="150"
+            placeholder="Ej: Cliente María Pérez, Proveedor de repuestos..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Fecha -->
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            >Fecha *</label
+          >
+          <input
+            type="date"
+            formControlName="fecha"
+            [max]="hoy()"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Monto y moneda -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+              >Monto *</label
+            >
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="monto"
+              placeholder="0.00"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            />
+          </div>
+          <div>
+            <label
+              class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+              >Moneda *</label
+            >
+            <select
+              formControlName="moneda"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            >
+              @for (m of MONEDAS; track m) {
+                <option [value]="m">{{ m }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Notas -->
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            >Notas</label
+          >
+          <textarea
+            formControlName="notas"
+            maxlength="1000"
+            rows="2"
+            placeholder="Referencia, plazo acordado, detalle..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all resize-none"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-border mt-1">
+          <button
+            type="button"
+            (click)="cerrarModal()"
+            class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            [disabled]="guardando"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            @if (guardando) {
+              <span
+                class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
+              ></span>
+              Guardando...
+            } @else {
+              {{ deudaEditando ? "Guardar cambios" : "Registrar" }}
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

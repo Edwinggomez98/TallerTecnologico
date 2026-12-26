@@ -1,0 +1,46 @@
+/* Inventario Component - Minimal base styles */
+/* All styling is handled via Tailwind utility classes in the template */
+
+:host {
+  display: block;
+  width: 100%;
+}
+
+.actions-menu {
+  position: relative;
+}
+
+.actions-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.actions-menu[open] .actions-menu__items {
+  display: grid;
+}
+
+.actions-menu__items {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 30;
+  display: none;
+  min-width: 13rem;
+  padding: 0.35rem;
+  @apply rounded-xl border border-border bg-bg-surface shadow-lg;
+}
+
+.actions-menu__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  border: 0;
+  border-radius: 0.55rem;
+  background: transparent;
+  padding: 0.65rem 0.75rem;
+  @apply text-sm text-text-main;
+  text-decoration: none;
+}
+
+.actions-menu__item:hover {
+  @apply bg-text-main/10;
+}

@@ -1,0 +1,1963 @@
+<div
+  class="mx-auto w-full max-w-content space-y-6"
+  [class.caja-page]="pestana === 'caja'"
+>
+  <!-- ===== Encabezado ===== -->
+  <app-page-header
+    eyebrow="Módulo"
+    title="Caja"
+    description="Caja única compartida: apertura, cierre y movimientos de efectivo."
+  >
+    <div headerActions class="flex items-center gap-3">
+      @if (!cargando) {
+        @if (caja) {
+          <span class="badge-status badge-success">
+            CAJA ABIERTA · COMPARTIDA
+          </span>
+          <button type="button" (click)="abrirModal('cerrar')" class="btn border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-red-300 hover:bg-red-500/20">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+            Cerrar Caja
+          </button>
+        } @else {
+          <span class="badge-status badge-danger">
+            CAJA CERRADA
+          </span>
+          <button type="button" (click)="abrirModal('abrir')" class="btn border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-emerald-300 hover:bg-emerald-500/20">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+            Abrir Caja
+          </button>
+        }
+      }
+    </div>
+  </app-page-header>
+
+  <!-- ===== Tabs ===== -->
+  <app-tabs-scroll
+    [tabs]="tabs"
+    [activeId]="pestana"
+    ariaLabel="Secciones de caja"
+    (tabChange)="cambiarPestanaDesdeBarra($event)"
+  />
+
+  <!-- ===== Carga ===== -->
+  @if (cargando) {
+    <section class="card flex flex-col items-center gap-3 p-10 text-center" aria-live="polite">
+      <span class="h-8 w-8 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      <p class="text-sm font-medium text-text-main/60">Cargando estado de la caja...</p>
+    </section>
+  }
+
+  @if (!cargando) {
+    <!-- ==================== TAB: CAJA ==================== -->
+    @if (pestana === 'caja') {
+      <!-- KPIs: Balance por moneda + Fondo de Reserva -->
+      <app-stat-grid [lgCols]="5">
+        @for (m of MONEDAS; track m) {
+          <div class="kpi-compact transition-all hover:border-slate-500/40">
+            <p>{{ m }}</p>
+            <p>
+              {{ balance(m) | number: '1.2-2' }}
+            </p>
+          </div>
+        }
+        <!-- Fondo de Reserva KPI -->
+        <div class="kpi-compact col-span-2 transition-all hover:border-cyan-500/40 border-l-2 border-l-cyan-500 relative group lg:col-span-1"
+             [class.opacity-50]="fondoCargando">
+          <div class="flex items-center justify-between">
+            <p class="text-cyan-accent font-semibold">Fondo Reserva</p>
+            @if (esAdmin) {
+              <button type="button"
+                      (click)="abrirModal('fondo-config')"
+                      class="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-cyan-accent/70 hover:text-cyan-accent underline"
+                      title="Configurar fondo">
+                ⚙️
+              </button>
+            }
+          </div>
+          <p class="text-2xl font-bold text-cyan-accent">
+            @if (fondoCargando) {
+              <span class="h-6 w-6 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent inline-block"></span>
+            } @else if (fondoReserva) {
+              {{ fondoReserva.totalAcumuladoUSD | number: '1.2-2' }} USD
+            } @else {
+              —
+            }
+          </p>
+          @if (fondoReserva && !fondoCargando) {
+            <p class="text-xs text-text-main/50 mt-1">
+              Mes {{ fondoReserva.mes }}/{{ fondoReserva.anio }} · {{ fondoReserva.totalMovimientos }} mov.
+            </p>
+            <p class="text-xs text-text-main/40 mt-0.5">
+              {{ fondoReserva.configuracion.porcentajeAutomatico }}% por ingreso
+            </p>
+            <div class="mt-2 border-t border-cyan-500/15 pt-2">
+              <p class="text-[11px] text-text-main/45">Ahorro por moneda</p>
+              <div class="flex flex-wrap gap-x-2 text-xs font-mono text-text-main/75">
+                @for (moneda of objectKeys(fondoReserva.desglosePorMoneda); track moneda) {
+                  <span>{{ moneda }} {{ fondoReserva.desglosePorMoneda[moneda] | number: '1.0-2' }}</span>
+                } @empty {
+                  <span>Sin aportes este mes</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </app-stat-grid>
+
+      @if (caja) {
+        <!-- Filtros y tabla de movimientos -->
+        <section class="card flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div class="toolbar shrink-0 flex-wrap justify-between border-b border-border p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-text-main">Movimientos de la sesión</h2>
+              <span class="inline-flex items-center gap-1 text-xs text-text-main/50">
+                Sesión
+                <app-entity-id [id]="caja.id" />
+                @if (caja.usuario?.nombreCompleto) {
+                  · Abierta por {{ caja.usuario?.nombreCompleto }}
+                }
+              </span>
+            </div>
+            <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+              <select
+                [ngModel]="filtroMoneda"
+                (ngModelChange)="filtroMoneda = $event"
+                aria-label="Filtrar por moneda"
+                class="input input--sm min-h-11 w-full sm:min-h-0 sm:w-44"
+              >
+                <option value="">Todas las monedas</option>
+                @for (m of MONEDAS; track m) {
+                  <option [value]="m">{{ m }}</option>
+                }
+              </select>
+              <select
+                [ngModel]="filtroMetodo"
+                (ngModelChange)="filtroMetodo = $event"
+                aria-label="Filtrar por método de pago"
+                class="input input--sm min-h-11 w-full sm:min-h-0 sm:w-44"
+              >
+                <option value="">Todos los métodos</option>
+                @for (mp of METODOS_PAGO; track mp) {
+                  <option [value]="mp">{{ metodoLabel(mp) }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                (click)="abrirModal('movimiento')"
+                class="btn col-span-2 w-full whitespace-nowrap border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-emerald-300 hover:bg-emerald-500/20 sm:col-span-1 sm:w-auto"
+              >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Nuevo Movimiento Manual
+              </button>
+            </div>
+          </div>
+
+          <!-- ============ MÓVIL: cada movimiento como tarjeta ============ -->
+          <div class="flex-1 space-y-2 overflow-y-auto p-3 md:hidden">
+            @for (m of movimientosFiltrados; track m.id) {
+              <article class="row-card">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                      [class]="
+                        esMovimientoEntrada(m)
+                          ? 'bg-emerald-500/10 text-emerald-600'
+                          : 'bg-red-500/10 text-red-600'
+                      "
+                      aria-hidden="true"
+                    >
+                      @if (esMovimientoEntrada(m)) {
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 19V5M5 12l7-7 7 7" />
+                        </svg>
+                      } @else {
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 5v14M19 12l-7 7-7-7" />
+                        </svg>
+                      }
+                    </span>
+                    <div class="min-w-0">
+                      <p class="row-card__meta whitespace-nowrap">{{ formatFecha(m.createdAt) }}</p>
+                      <span
+                        class="badge-status mt-0.5"
+                        [class]="esMovimientoEntrada(m) ? 'badge-success' : 'badge-danger'"
+                      >
+                        {{ esMovimientoEntrada(m) ? 'Entrada' : 'Salida' }}
+                      </span>
+                    </div>
+                  </div>
+                  <p
+                    class="shrink-0 whitespace-nowrap text-base font-bold"
+                    [class]="esMovimientoEntrada(m) ? 'text-emerald-600' : 'text-red-600'"
+                  >
+                    {{ esMovimientoEntrada(m) ? '+' : '-' }}{{ m.monto | number: '1.2-2' }}
+                  </p>
+                </div>
+
+                <p class="mt-2 line-clamp-2 text-sm text-text-main/85" [title]="m.concepto">
+                  {{ m.concepto }}
+                </p>
+                <p class="mt-1 truncate text-xs text-text-main/60">
+                  {{ m.moneda }} · {{ metodoLabel(m.metodoPago) }}
+                  @if (m.usuario?.nombreCompleto) {
+                    · {{ m.usuario?.nombreCompleto }}
+                  }
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2 text-xs text-text-main/60">
+                  <span class="inline-flex items-center gap-1">
+                    ID
+                    <app-entity-id [id]="m.id" [clickable]="true" (idClick)="verMovimientoDetalle(m.id)" />
+                  </span>
+                  @if (destinoMovimiento(m); as destino) {
+                    <a
+                      [routerLink]="destino.routerLink"
+                      [queryParams]="destino.queryParams"
+                      class="font-semibold text-cyan-accent hover:underline"
+                    >
+                      Ver {{ destino.label }}
+                    </a>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <app-empty-state
+                icon="inbox"
+                title="No hay movimientos registrados"
+                hint="Usa «Nuevo Movimiento Manual» para registrar un ingreso o egreso."
+              />
+            }
+          </div>
+
+          <!-- ============ ESCRITORIO: tabla original ============ -->
+          <div class="table-wrap hidden md:block">
+            <table class="table-compact min-w-table-md text-left">
+              <thead class="bg-surface-dark">
+                <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                  <th>Hora</th>
+                  <th>Tipo</th>
+                  <th>Concepto</th>
+                  <th>ID</th>
+                  <th class="text-right">Monto</th>
+                  <th class="text-center">Moneda</th>
+                  <th>Método</th>
+                  <th>Usuario</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (m of movimientosFiltrados; track m.id) {
+                  <tr class="transition-colors hover:bg-bg-main/40">
+                    <td class="whitespace-nowrap font-mono text-sm text-text-main/75">
+                      {{ formatFecha(m.createdAt) }}
+                    </td>
+                    <td>
+                      @if (esMovimientoEntrada(m)) {
+                        <span class="badge-status badge-success">
+                          Entrada
+                        </span>
+                      } @else {
+                        <span class="badge-status badge-danger">
+                          Salida
+                        </span>
+                      }
+                    </td>
+                    <td class="max-w-cell-xs truncate text-sm text-text-main/85" [title]="m.concepto">
+                      {{ m.concepto }}
+                      @if (destinoMovimiento(m); as destino) {
+                        <a
+                          [routerLink]="destino.routerLink"
+                          [queryParams]="destino.queryParams"
+                          class="ml-1 whitespace-nowrap text-xs font-semibold text-cyan-accent hover:underline"
+                        >
+                          Ver {{ destino.label }}
+                        </a>
+                      }
+                    </td>
+                    <td class="whitespace-nowrap">
+                      <app-entity-id [id]="m.id" [clickable]="true" (idClick)="verMovimientoDetalle(m.id)" />
+                    </td>
+                    <td class="text-right font-medium" [class]="esMovimientoEntrada(m) ? 'text-emerald-300' : 'text-red-300'">
+                      {{ esMovimientoEntrada(m) ? '+' : '-' }}{{ m.monto | number: '1.2-2' }}
+                    </td>
+                    <td class="text-center font-semibold text-text-main/75">{{ m.moneda }}</td>
+                    <td class="text-text-main/60">{{ metodoLabel(m.metodoPago) }}</td>
+                    <td class="text-text-main/60">{{ m.usuario?.nombreCompleto || '-' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="8" class="p-0">
+                      <app-empty-state
+                        icon="inbox"
+                        title="No hay movimientos registrados"
+                        hint="Usa «Nuevo Movimiento Manual» para registrar un ingreso o egreso."
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @else {
+        <!-- Mensaje cuando no hay caja abierta (mantiene el último saldo) -->
+        <section class="card flex flex-col items-center gap-4 p-10 text-center">
+          <div class="flex h-16 w-16 items-center justify-center rounded-2xl border border-red-500/25 bg-red-500/10">
+            <svg class="h-8 w-8 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+          </div>
+          <div class="max-w-copy">
+            <h3 class="mb-1 text-lg font-bold text-text-main">No hay caja abierta</h3>
+            <p class="text-sm text-text-main/60">Abre una caja para comenzar a registrar movimientos y transacciones.</p>
+            @if (ultimaSesion) {
+              <p class="mt-2 text-xs text-text-main/40">Último cierre ({{ ultimaSesion.fechaCierre | date: 'short' }}):</p>
+              <div class="mt-2 flex flex-wrap justify-center gap-2">
+                @for (s of ultimaSesion.saldoFinal ?? []; track s.moneda) {
+                  @if (s.saldo !== 0) {
+                    <span class="inline-flex items-center gap-1 rounded-full border border-text-main/20 bg-text-main/10 px-3 py-1 text-xs font-semibold text-text-main/85">
+                      {{ s.moneda }}: {{ s.saldo | number: '1.2-2' }}
+                    </span>
+                  }
+                }
+              </div>
+              @if (ultimaSesion.saldoEsperadoPorMoneda?.length) {
+                <p class="mt-3 text-xs text-text-main/50">Esperado y diferencia por moneda:</p>
+                <div class="mt-1 flex flex-wrap justify-center gap-2">
+                  @for (s of ultimaSesion.saldoEsperadoPorMoneda ?? []; track s.moneda) {
+                    <span class="inline-flex items-center gap-1 rounded-full border border-text-main/15 bg-text-main/5 px-3 py-1 text-xs font-mono text-text-main/75">
+                      {{ s.moneda }} esperado {{ s.saldo | number: '1.2-2' }} · diferencia {{ diferenciaCierrePorMoneda(s.moneda) | number: '1.2-2' }}
+                    </span>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </section>
+      }
+    }
+
+    <!-- ==================== TAB: CONSULTA ==================== -->
+    @if (pestana === 'consulta') {
+      <!-- Reporte PDF -->
+      <section class="card overflow-hidden">
+        <!-- Cabecera decorativa -->
+        <div class="relative overflow-hidden border-b border-border bg-gradient-to-r from-brand-900/30 via-brand-800/10 to-transparent px-4 py-5 sm:px-5">
+          <div class="flex items-center gap-4">
+            <span class="stat-icon border-cyan-500/25 bg-cyan-500/10 text-cyan-accent shadow-brand-glow">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+            </span>
+            <div>
+              <p class="text-base font-bold text-text-main">Reporte de Caja</p>
+              <p class="text-xs text-text-main/60">
+                Elige el período, revisa el rango y descarga el PDF con movimientos y deudas
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cuerpo -->
+        <div class="flex flex-col gap-3 p-4 sm:p-5">
+          <!-- Selector de período (segmentado) -->
+          <div class="toolbar flex-wrap">
+            <label class="text-xs font-semibold uppercase tracking-wider text-text-main/60">
+              Período
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              @for (p of PERIODOS; track p.value) {
+                <button
+                  type="button"
+                  (click)="periodoFiltro = p.value"
+                  [class]="
+                    periodoFiltro === p.value
+                      ? 'border-transparent bg-gradient-to-br from-brand-600 via-brand-500 to-brand-800 text-white shadow-brand-glow'
+                      : 'border-border bg-surface-darker/55 text-text-main/70 hover:border-slate-500 hover:text-text-main'
+                  "
+                  class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-all"
+                >
+                  @if (periodoFiltro === p.value) {
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  }
+                  {{ p.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Selector de mes (solo mensual) -->
+          @if (periodoFiltro === 'MENSUAL') {
+            <div class="toolbar flex-wrap">
+              <label class="text-xs font-semibold uppercase tracking-wider text-text-main/60">
+                Mes a reportar
+              </label>
+              <input
+                type="month"
+                [(ngModel)]="mesSeleccionado"
+                [max]="mesActual()"
+                class="input input--sm max-w-52"
+              />
+            </div>
+          }
+
+          <!-- Vista previa del rango + acción -->
+          <div class="flex flex-col gap-2 rounded-xl border border-border bg-surface-darker/40 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-2.5 text-sm text-text-main/75">
+              <svg class="h-4 w-4 shrink-0 text-cyan-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              <span class="font-medium">Rango:</span>
+              <span class="font-mono text-xs text-text-main/85">{{ rangoReporteLabel }}</span>
+            </div>
+            <button
+              type="button"
+              (click)="generarPdfCaja()"
+              [disabled]="guardando"
+              class="btn btn-primary px-5 py-2.5"
+            >
+              @if (guardando) {
+                <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true"></span>
+                Generando...
+              } @else {
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Generar Reporte PDF
+              }
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reportes por fecha -->
+      <section class="card flex flex-col gap-4 p-4 sm:p-5">
+        <div class="flex items-center gap-3">
+          <span class="stat-icon border-cyan-500/20 bg-cyan-500/10 text-cyan-accent">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 3v18h18" />
+              <path d="M7 15l4-6 4 3 5-8" />
+            </svg>
+          </span>
+          <div>
+            <p class="text-sm font-semibold text-text-main">Reportes por fecha</p>
+            <p class="text-xs text-text-main/60">Consulta movimientos de cualquier día pasado</p>
+          </div>
+        </div>
+        <div class="toolbar flex-wrap">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-text-main/60">Desde</label>
+            <input type="date" [(ngModel)]="reporteDesde" class="input input--sm" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-text-main/60">Hasta</label>
+            <input type="date" [(ngModel)]="reporteHasta" class="input input--sm" />
+          </div>
+          <button
+            type="button"
+            (click)="cargarReporte()"
+            [disabled]="reporteCargando"
+            class="btn btn-primary px-4 py-2.5"
+          >
+            @if (reporteCargando) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+              Consultando...
+            } @else {
+              Consultar
+            }
+          </button>
+        </div>
+
+        @if (reporte) {
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Ingresos operativos (USD)</p>
+              <p class="text-lg font-bold text-emerald-300">{{ reporte.totalIngresosOperativosUSD | number: '1.2-2' }}</p>
+            </div>
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Pérdidas y gastos (USD)</p>
+              <p class="text-lg font-bold text-red-300">{{ reporte.totalEgresosOperativosUSD | number: '1.2-2' }}</p>
+            </div>
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Ganancia del negocio (USD)</p>
+              <p class="text-lg font-bold" [class]="reporte.gananciaNetaNegocioUSD >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                {{ reporte.gananciaNetaNegocioUSD | number: '1.2-2' }}
+              </p>
+            </div>
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Propietario retiró (USD)</p>
+              <p class="text-lg font-bold text-amber-300">{{ reporte.totalPropietarioUSD | number: '1.2-2' }}</p>
+            </div>
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Aportes Fondo Reserva (USD)</p>
+              <p class="text-lg font-bold text-amber-300">{{ reporte.totalFondoReservaAportesUSD | number: '1.2-2' }}</p>
+            </div>
+            <div class="kpi-compact">
+              <p class="text-xs text-text-main/60">Saldo neto de caja (USD)</p>
+              <p class="text-lg font-bold" [class]="reporte.saldoNetoUSD >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                {{ reporte.saldoNetoUSD | number: '1.2-2' }}
+              </p>
+            </div>
+          </div>
+
+          @if (reporte.totalSalidasPropietarioUSD > 0 || reporte.totalFondoReservaRetirosUSD > 0) {
+            <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200" role="status">
+              <p class="font-semibold">
+                Distribución de utilidad: {{ reporte.totalSalidasPropietarioUSD | number: '1.2-2' }} USD
+                (Propietario {{ reporte.totalPropietarioUSD | number: '1.2-2' }} + Fondo Reserva {{ reporte.totalFondoReservaAportesUSD | number: '1.2-2' }})
+              </p>
+              <p class="mt-1 text-xs text-text-main/70">
+                Se resta del efectivo de caja, no de la ganancia del negocio.
+                @if (reporte.totalFondoReservaRetirosUSD > 0) {
+                  Retiros del Fondo Reserva: {{ reporte.totalFondoReservaRetirosUSD | number: '1.2-2' }} USD
+                  (vuelven a la caja, no son ingreso operativo).
+                }
+              </p>
+            </div>
+          }
+
+          <p class="text-xs text-text-main/50">
+            Tasas por USD:
+            USD {{ reporte.tasasPorUSD.USD | number: '1.2-2' }} ·
+            USDT {{ reporte.tasasPorUSD.USDT | number: '1.2-2' }} ·
+            Bs {{ reporte.tasasPorUSD.Bs | number: '1.2-2' }} ·
+            COP {{ reporte.tasasPorUSD.COP | number: '1.2-2' }}
+          </p>
+
+          @if (reporteKeys.length) {
+            <div class="space-y-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-text-main/60">Resumen por moneda</h3>
+
+              <!-- MÓVIL: una tarjeta por moneda -->
+              <div class="space-y-2 md:hidden">
+                @for (k of reporteKeys; track k) {
+                  <article class="row-card">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="row-card__title">{{ k }}</p>
+                      <p
+                        class="whitespace-nowrap text-base font-bold"
+                        [class]="
+                          ((reporte.porMonedaUSD[k]?.neto) ?? 0) >= 0
+                            ? 'text-emerald-600'
+                            : 'text-red-600'
+                        "
+                      >
+                        {{ ((reporte.porMonedaUSD[k]?.neto) ?? 0) | number: '1.2-2' }} USD
+                      </p>
+                    </div>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                      <div>
+                        <p class="text-xs text-text-main/60">Ingresos (caja)</p>
+                        <p class="whitespace-nowrap font-semibold text-emerald-600">
+                          {{ reporte.porMoneda[k].ingresos | number: '1.2-2' }}
+                        </p>
+                      </div>
+                      <div>
+                        <p class="text-xs text-text-main/60">Egresos (caja)</p>
+                        <p class="whitespace-nowrap font-semibold text-red-600">
+                          {{ reporte.porMoneda[k].egresos | number: '1.2-2' }}
+                        </p>
+                      </div>
+                      <div>
+                        <p class="text-xs text-text-main/60">Neto (caja)</p>
+                        <p
+                          class="whitespace-nowrap font-semibold"
+                          [class]="
+                            reporte.porMoneda[k].neto >= 0 ? 'text-emerald-600' : 'text-red-600'
+                          "
+                        >
+                          {{ reporte.porMoneda[k].neto | number: '1.2-2' }}
+                        </p>
+                      </div>
+                      <div>
+                        <p class="text-xs text-text-main/60">Egresos USD (caja)</p>
+                        <p class="whitespace-nowrap font-semibold text-red-600">
+                          {{ (reporte.porMonedaUSD[k]?.egresos ?? 0) | number: '1.2-2' }}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                }
+              </div>
+
+              <!-- ESCRITORIO: tabla original -->
+              <div class="table-wrap max-h-72 hidden rounded-xl border border-border md:block">
+                <table class="table-compact w-full text-left">
+                  <thead class="bg-surface-dark">
+                    <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                      <th class="border-b border-border px-4 py-2.5">Moneda</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Ingresos (caja)</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Egresos (caja)</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Neto (caja)</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Ingresos USD (caja)</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Egresos USD (caja)</th>
+                      <th class="border-b border-border px-4 py-2.5 text-right">Neto USD (caja)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    @for (k of reporteKeys; track k) {
+                      <tr>
+                        <td class="px-4 py-2.5 font-semibold">{{ k }}</td>
+                        <td class="px-4 py-2.5 text-right text-emerald-300">{{ reporte.porMoneda[k].ingresos | number: '1.2-2' }}</td>
+                        <td class="px-4 py-2.5 text-right text-red-300">{{ reporte.porMoneda[k].egresos | number: '1.2-2' }}</td>
+                        <td class="px-4 py-2.5 text-right" [class]="reporte.porMoneda[k].neto >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                          {{ reporte.porMoneda[k].neto | number: '1.2-2' }}
+                        </td>
+                        <td class="px-4 py-2.5 text-right text-emerald-300">{{ (reporte.porMonedaUSD[k]?.ingresos ?? 0) | number: '1.2-2' }}</td>
+                        <td class="px-4 py-2.5 text-right text-red-300">{{ (reporte.porMonedaUSD[k]?.egresos ?? 0) | number: '1.2-2' }}</td>
+                        <td class="px-4 py-2.5 text-right" [class]="((reporte.porMonedaUSD[k]?.neto) ?? 0) >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                          {{ ((reporte.porMonedaUSD[k]?.neto) ?? 0) | number: '1.2-2' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          <!-- Movimientos detallados agrupados por día, con TOTAL al final de cada día -->
+          @if (reporte.movimientos.length) {
+            <div class="space-y-3">
+              <h3 class="text-xs font-semibold uppercase tracking-wide text-text-main/60">
+                Movimientos detallados por día ({{ reporte.movimientos.length }})
+              </h3>
+
+              @for (dia of reporte.porDia; track dia.fecha) {
+                <div class="overflow-hidden rounded-xl border border-border">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-dark px-4 py-3">
+                    <p class="text-sm font-semibold capitalize text-text-main">
+                      {{ formatDiaReporte(dia.fecha) }}
+                    </p>
+                    <p class="text-xs text-text-main/60">
+                      {{ dia.totalMovimientos }} movimiento(s)
+                    </p>
+                  </div>
+
+                  <!-- MÓVIL: una tarjeta por movimiento -->
+                  <div class="space-y-2 p-3 md:hidden">
+                    @for (mov of movimientosPorDia[dia.fecha]; track mov.id) {
+                      <article class="row-card">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="row-card__meta whitespace-nowrap">
+                              {{ mov.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                            </p>
+                            <span
+                              class="badge-status mt-0.5"
+                              [class]="esMovimientoEntrada(mov) ? 'badge-success' : 'badge-danger'"
+                            >
+                              {{ esMovimientoEntrada(mov) ? 'Entrada' : 'Salida' }}
+                            </span>
+                          </div>
+                          <p
+                            class="shrink-0 whitespace-nowrap text-base font-bold"
+                            [class]="esMovimientoEntrada(mov) ? 'text-emerald-600' : 'text-red-600'"
+                          >
+                            {{ esMovimientoEntrada(mov) ? '+' : '-' }}{{ mov.monto | number: '1.2-2' }}
+                          </p>
+                        </div>
+                        <p class="mt-2 line-clamp-2 text-sm text-text-main/85" [title]="mov.concepto">
+                          {{ mov.concepto }}
+                        </p>
+                        <p class="mt-1 truncate text-xs text-text-main/60">
+                          {{ mov.moneda }} · {{ metodoLabel(mov.metodoPago) }}
+                          @if (mov.usuario?.nombreCompleto) {
+                            · {{ mov.usuario?.nombreCompleto }}
+                          }
+                        </p>
+                        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2 text-xs text-text-main/60">
+                          <span class="inline-flex items-center gap-1">
+                            ID
+                            <app-entity-id [id]="mov.id" [clickable]="true" (idClick)="verMovimientoDetalle(mov.id)" />
+                          </span>
+                          @if (destinoMovimiento(mov); as destino) {
+                            <a
+                              [routerLink]="destino.routerLink"
+                              [queryParams]="destino.queryParams"
+                              class="font-semibold text-cyan-accent hover:underline"
+                            >
+                              Ver {{ destino.label }}
+                            </a>
+                          }
+                        </div>
+                      </article>
+                    }
+                  </div>
+
+                  <!-- ESCRITORIO: tabla -->
+                  <div class="table-wrap max-h-72 hidden md:block">
+                    <table class="table-compact min-w-table-sm text-left">
+                      <thead class="bg-surface-dark">
+                        <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                          <th class="border-b border-border px-4 py-2.5">Fecha</th>
+                          <th class="border-b border-border px-4 py-2.5">Tipo</th>
+                          <th class="border-b border-border px-4 py-2.5">Concepto</th>
+                          <th class="border-b border-border px-4 py-2.5">ID</th>
+                          <th class="border-b border-border px-4 py-2.5 text-right">Monto</th>
+                          <th class="border-b border-border px-4 py-2.5">Moneda</th>
+                          <th class="border-b border-border px-4 py-2.5">Método</th>
+                          <th class="border-b border-border px-4 py-2.5">Usuario</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-border">
+                        @for (mov of movimientosPorDia[dia.fecha]; track mov.id) {
+                          <tr class="transition-colors hover:bg-bg-main/40">
+                            <td class="px-4 py-2.5 font-mono text-sm whitespace-nowrap text-text-main/75">
+                              {{ mov.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                            </td>
+                            <td class="px-4 py-2.5">
+                              @if (esMovimientoEntrada(mov)) {
+                                <span class="badge-status badge-success">Entrada</span>
+                              } @else {
+                                <span class="badge-status badge-danger">Salida</span>
+                              }
+                            </td>
+                            <td class="max-w-cell-xs truncate px-4 py-2.5 text-sm text-text-main/85" [title]="mov.concepto">
+                              {{ mov.concepto }}
+                              @if (destinoMovimiento(mov); as destino) {
+                                <a
+                                  [routerLink]="destino.routerLink"
+                                  [queryParams]="destino.queryParams"
+                                  class="ml-1 whitespace-nowrap text-xs font-semibold text-cyan-accent hover:underline"
+                                >
+                                  Ver {{ destino.label }}
+                                </a>
+                              }
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-2.5">
+                              <app-entity-id [id]="mov.id" [clickable]="true" (idClick)="verMovimientoDetalle(mov.id)" />
+                            </td>
+                            <td class="px-4 py-2.5 text-right text-sm font-medium" [class]="esMovimientoEntrada(mov) ? 'text-emerald-300' : 'text-red-300'">
+                              {{ esMovimientoEntrada(mov) ? '+' : '-' }}{{ mov.monto | number: '1.2-2' }}
+                            </td>
+                            <td class="px-4 py-2.5 text-sm font-semibold text-text-main/75">{{ mov.moneda }}</td>
+                            <td class="px-4 py-2.5 text-sm text-text-main/60">{{ metodoLabel(mov.metodoPago) }}</td>
+                            <td class="px-4 py-2.5 text-sm text-text-main/60">{{ mov.usuario?.nombreCompleto || '-' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- TOTAL DEL DÍA -->
+                  <div class="border-t-2 border-emerald-500/40 bg-emerald-500/5 px-4 py-3">
+                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                      TOTAL {{ dia.fecha }} — incluye saldo inicial del día
+                    </p>
+                    <div class="table-wrap mt-2">
+                      <table class="table-compact w-full text-left">
+                        <thead class="bg-surface-darker/60">
+                          <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                            <th class="border-b border-border px-4 py-2">Moneda</th>
+                            <th class="border-b border-border px-4 py-2 text-right">Inicio del día</th>
+                            <th class="border-b border-border px-4 py-2 text-right">+ Ingresos</th>
+                            <th class="border-b border-border px-4 py-2 text-right">- Egresos</th>
+                            <th class="border-b border-border px-4 py-2 text-right">TOTAL del día</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                          @for (moneda of MONEDAS; track moneda) {
+                            <tr>
+                              <td class="px-4 py-2 font-semibold">{{ moneda }}</td>
+                              <td class="px-4 py-2 text-right text-text-main/75">
+                                {{ dia.saldoInicio[moneda] | number: '1.2-2' }}
+                              </td>
+                              <td class="px-4 py-2 text-right text-emerald-300">
+                                +{{ dia.ingresos[moneda] | number: '1.2-2' }}
+                              </td>
+                              <td class="px-4 py-2 text-right text-red-300">
+                                -{{ dia.egresos[moneda] | number: '1.2-2' }}
+                              </td>
+                              <td
+                                class="px-4 py-2 text-right font-bold"
+                                [class]="dia.saldoCierre[moneda] >= 0 ? 'text-emerald-300' : 'text-red-300'"
+                              >
+                                {{ dia.saldoCierre[moneda] | number: '1.2-2' }}
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+
+        @if (reporteDetalle) {
+          <div class="overflow-hidden rounded-xl border border-border">
+            <div class="flex items-center justify-between border-b border-border bg-surface-dark px-4 py-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <p class="text-sm font-semibold text-text-main">Detalle de sesión: {{ reporteDetalle.sesion.fechaApertura | date: 'short' }}</p>
+                <app-entity-id [id]="reporteDetalle.sesion.id" />
+              </div>
+              <button
+                type="button"
+                (click)="cerrarDetalleSesion()"
+                class="text-xs text-text-main/60 transition-colors hover:text-text-main/85"
+              >Cerrar</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 p-3 sm:grid-cols-5">
+              <div>
+                <p class="text-xs text-text-main/60">Saldo esperado (USD)</p>
+                <p class="font-mono font-semibold text-text-main">{{ reporteDetalle.saldoEsperado | number: '1.2-2' }}</p>
+              </div>
+              <div class="border-l-2 border-l-cyan-500 pl-3">
+                <p class="text-xs text-cyan-accent font-semibold">Ingresos (USD)</p>
+                <p class="font-mono font-semibold text-emerald-300">{{ reporteDetalle.totalIngresos | number: '1.2-2' }}</p>
+              </div>
+              <div class="border-l-2 border-l-cyan-500 pl-3">
+                <p class="text-xs text-cyan-accent font-semibold">Egresos (USD)</p>
+                <p class="font-mono font-semibold text-red-300">{{ reporteDetalle.totalEgresos | number: '1.2-2' }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-text-main/60">Ganancia negocio (USD)</p>
+                <p class="font-mono font-semibold text-emerald-300">{{ reporteDetalle.gananciaNetaNegocioUSD | number: '1.2-2' }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-text-main/60">Diferencia (USD)</p>
+                <p class="font-mono font-semibold" [class]="(reporteDetalle.diferencia ?? 0) >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                  {{ reporteDetalle.diferencia ?? 0 | number: '1.2-2' }}
+                </p>
+              </div>
+            </div>
+            @if (reporteDetalle.totalSalidasPropietarioUSD > 0) {
+              <div class="mx-3 mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
+                <p class="font-semibold">{{ reporteDetalle.salidasPropietario.aviso }}</p>
+                <p class="mt-1 text-xs text-text-main/70">
+                  Se descuenta del efectivo contado, pero se considera ganancia del negocio.
+                </p>
+              </div>
+            }
+
+            <!-- Detalle por moneda -->
+            @if (detalleKeys.length) {
+              <div class="space-y-2 border-t border-border pt-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-text-main/60">Detalle por moneda</h3>
+
+                <!-- MÓVIL: una tarjeta por moneda -->
+                <div class="space-y-2 md:hidden">
+                  @for (k of detalleKeys; track k) {
+                    <article class="row-card">
+                      <div class="flex items-center justify-between gap-2">
+                        <p class="row-card__title">{{ k }}</p>
+                        <p
+                          class="whitespace-nowrap text-base font-bold"
+                          [class]="
+                            ((reporteDetalle.porMonedaUSD[k]?.neto) ?? 0) >= 0
+                              ? 'text-emerald-600'
+                              : 'text-red-600'
+                          "
+                        >
+                          {{ ((reporteDetalle.porMonedaUSD[k]?.neto) ?? 0) | number: '1.2-2' }} USD
+                        </p>
+                      </div>
+                      <div class="mt-2 grid grid-cols-2 gap-2">
+                        <div>
+                          <p class="text-xs text-text-main/60">Ingresos</p>
+                          <p class="whitespace-nowrap font-semibold text-emerald-600">
+                            {{ reporteDetalle.porMoneda[k].ingresos | number: '1.2-2' }}
+                          </p>
+                        </div>
+                        <div>
+                          <p class="text-xs text-text-main/60">Egresos</p>
+                          <p class="whitespace-nowrap font-semibold text-red-600">
+                            {{ reporteDetalle.porMoneda[k].egresos | number: '1.2-2' }}
+                          </p>
+                        </div>
+                        <div>
+                          <p class="text-xs text-text-main/60">Neto</p>
+                          <p
+                            class="whitespace-nowrap font-semibold"
+                            [class]="
+                              reporteDetalle.porMoneda[k].neto >= 0
+                                ? 'text-emerald-600'
+                                : 'text-red-600'
+                            "
+                          >
+                            {{ reporteDetalle.porMoneda[k].neto | number: '1.2-2' }}
+                          </p>
+                        </div>
+                        <div>
+                          <p class="text-xs text-text-main/60">Egresos (USD)</p>
+                          <p class="whitespace-nowrap font-semibold text-red-600">
+                            {{ (reporteDetalle.porMonedaUSD[k]?.egresos ?? 0) | number: '1.2-2' }}
+                          </p>
+                        </div>
+                      </div>
+                    </article>
+                  }
+                </div>
+
+                <!-- ESCRITORIO: tabla original -->
+                <div class="table-wrap max-h-60 hidden md:block">
+                  <table class="table-compact min-w-table-md text-left">
+                    <thead class="bg-surface-dark">
+                      <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                        <th class="border-b border-border px-4 py-2.5">Moneda</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Ingresos</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Egresos</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Neto</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Ingresos USD</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Egresos USD</th>
+                        <th class="border-b border-border px-4 py-2.5 text-right">Neto USD</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                      @for (k of detalleKeys; track k) {
+                        <tr>
+                          <td class="px-4 py-2.5 font-semibold">{{ k }}</td>
+                          <td class="px-4 py-2.5 text-right text-emerald-300">{{ reporteDetalle.porMoneda[k].ingresos | number: '1.2-2' }}</td>
+                          <td class="px-4 py-2.5 text-right text-red-300">{{ reporteDetalle.porMoneda[k].egresos | number: '1.2-2' }}</td>
+                          <td class="px-4 py-2.5 text-right" [class]="reporteDetalle.porMoneda[k].neto >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                            {{ reporteDetalle.porMoneda[k].neto | number: '1.2-2' }}
+                          </td>
+                          <td class="px-4 py-2.5 text-right text-emerald-300">{{ ((reporteDetalle.porMonedaUSD[k]?.ingresos) ?? 0) | number: '1.2-2' }}</td>
+                          <td class="px-4 py-2.5 text-right text-red-300">{{ ((reporteDetalle.porMonedaUSD[k]?.egresos) ?? 0) | number: '1.2-2' }}</td>
+                          <td class="px-4 py-2.5 text-right" [class]="((reporteDetalle.porMonedaUSD[k]?.neto) ?? 0) >= 0 ? 'text-emerald-300' : 'text-red-300'">
+                            {{ ((reporteDetalle.porMonedaUSD[k]?.neto) ?? 0) | number: '1.2-2' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ==================== TAB: FLUJO ==================== -->
+    @if (pestana === 'flujo') {
+      <!-- Registro rápido -->
+      <section class="card overflow-hidden">
+        <div class="flex items-center justify-between border-b border-border bg-gradient-to-r from-emerald-900/30 via-emerald-800/10 to-transparent px-4 py-5 sm:px-5">
+          <div class="flex items-center gap-4">
+            <span class="stat-icon border-emerald-500/25 bg-emerald-500/10 text-emerald-300 shadow-emerald-500/20">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+            <div>
+              <p class="text-base font-bold text-text-main">Registrar Entrada</p>
+              <p class="text-xs text-text-main/60">Anota rápidamente qué preguntó el cliente y si compró</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="abrirModalFlujo()"
+            class="btn border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-emerald-300 hover:bg-emerald-500/20"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Nueva Entrada
+          </button>
+        </div>
+      </section>
+
+      <!-- Reporte PDF -->
+      <section class="card overflow-hidden">
+        <div class="relative overflow-hidden border-b border-border bg-gradient-to-r from-emerald-900/30 via-emerald-800/10 to-transparent px-4 py-5 sm:px-5">
+          <div class="flex items-center gap-4">
+            <span class="stat-icon border-emerald-500/25 bg-emerald-500/10 text-emerald-300 shadow-emerald-500/20">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+            </span>
+            <div>
+              <p class="text-base font-bold text-text-main">Reporte de Flujo</p>
+              <p class="text-xs text-text-main/60">Elige el período y descarga el PDF con estadísticas de conversión</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 p-4 sm:p-5">
+          <!-- Selector de período (segmentado) -->
+          <div class="toolbar flex-wrap">
+            <label class="text-xs font-semibold uppercase tracking-wider text-text-main/60">
+              Período
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              @for (p of FLUJO_PERIODOS; track p.value) {
+                <button
+                  type="button"
+                  (click)="flujoPeriodoFiltro = p.value"
+                  [class]="
+                    flujoPeriodoFiltro === p.value
+                      ? 'border-transparent bg-gradient-to-br from-emerald-600 via-emerald-500 to-emerald-800 text-white shadow-emerald-500/30'
+                      : 'border-border bg-surface-darker/55 text-text-main/70 hover:border-slate-500 hover:text-text-main'
+                  "
+                  class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-all"
+                >
+                  @if (flujoPeriodoFiltro === p.value) {
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  }
+                  {{ p.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Selector de mes (solo mensual) -->
+          @if (flujoPeriodoFiltro === 'MENSUAL') {
+            <div class="toolbar flex-wrap">
+              <label class="text-xs font-semibold uppercase tracking-wider text-text-main/60">
+                Mes a reportar
+              </label>
+              <input
+                type="month"
+                [(ngModel)]="flujoMesSeleccionado"
+                [max]="mesActual()"
+                class="input input--sm max-w-52"
+              />
+            </div>
+          }
+
+          <!-- Vista previa del rango + acciones -->
+          <div class="toolbar flex-wrap justify-between rounded-xl border border-border bg-surface-darker/40 p-2.5">
+            <div class="flex items-center gap-2.5 text-sm text-text-main/75">
+              <svg class="h-4 w-4 shrink-0 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              <span class="font-medium">Rango:</span>
+              <span class="font-mono text-xs text-text-main/85">{{ rangoFlujoLabel }}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                (click)="cargarReporteFlujo()"
+                [disabled]="flujoCargando"
+                class="btn border border-brand-500/25 bg-brand-500/10 px-4 py-2.5 text-brand-300 hover:bg-brand-500/20"
+              >
+                @if (flujoCargando) {
+                  <span class="h-4 w-4 animate-spin rounded-full border-2 border-brand-300/30 border-t-brand-300"></span>
+                  Consultando...
+                } @else {
+                  Consultar
+                }
+              </button>
+              <button
+                type="button"
+                (click)="generarPdfFlujo()"
+                [disabled]="guardando || !reporteFlujo"
+                class="btn btn-primary px-5 py-2.5"
+              >
+                @if (guardando) {
+                  <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                  Generando...
+                } @else {
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  Generar Reporte PDF
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resultados del reporte -->
+      @if (reporteFlujo) {
+        <!-- KPIs Resumen -->
+        <app-stat-grid [smCols]="2" [lgCols]="4">
+          <div class="kpi-compact">
+            <p class="text-xs font-semibold tracking-wider text-text-main/60 uppercase">Total Visitas</p>
+            <p class="text-2xl font-extrabold text-text-main">{{ reporteFlujo.totalVisitas }}</p>
+          </div>
+          <div class="kpi-compact border-l-2 border-l-emerald-500">
+            <p class="text-xs font-semibold tracking-wider text-emerald-300/80 uppercase">Compraron</p>
+            <p class="text-2xl font-extrabold text-emerald-300">{{ reporteFlujo.totalCompras }}</p>
+          </div>
+          <div class="kpi-compact border-l-2 border-l-red-500">
+            <p class="text-xs font-semibold tracking-wider text-red-300/80 uppercase">No Compraron</p>
+            <p class="text-2xl font-extrabold text-red-300">{{ reporteFlujo.totalNoCompras }}</p>
+          </div>
+          <div class="kpi-compact border-l-2 border-l-cyan-500">
+            <p class="text-xs font-semibold tracking-wider text-cyan-accent/80 uppercase">Tasa Conversión</p>
+            <p class="text-2xl font-extrabold text-cyan-accent">{{ reporteFlujo.tasaConversion.toFixed(2) }}%</p>
+          </div>
+        </app-stat-grid>
+
+        <div class="space-y-4">
+        <!-- Resumen por día -->
+        @if (objectKeys(reporteFlujo.resumenPorDia).length > 0) {
+          <section class="card overflow-hidden">
+            <div class="border-b border-border bg-surface-dark px-4 py-3">
+              <p class="text-sm font-semibold text-text-main">Resumen por Día</p>
+            </div>
+
+            <!-- MÓVIL: una tarjeta por día -->
+            <div class="space-y-2 p-3 md:hidden">
+              @for (dia of (objectKeys(reporteFlujo.resumenPorDia).sort()); track dia) {
+                <article class="row-card">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="row-card__title font-mono">{{ dia }}</p>
+                    <p class="whitespace-nowrap text-base font-bold text-cyan-accent">
+                      {{ reporteFlujo.resumenPorDia[dia].tasa.toFixed(2) }}%
+                    </p>
+                  </div>
+                  <div class="mt-2 grid grid-cols-3 gap-2">
+                    <div>
+                      <p class="text-xs text-text-main/60">Visitas</p>
+                      <p class="whitespace-nowrap font-semibold text-text-main">
+                        {{ reporteFlujo.resumenPorDia[dia].visitas }}
+                      </p>
+                    </div>
+                    <div>
+                      <p class="text-xs text-text-main/60">Compras</p>
+                      <p class="whitespace-nowrap font-semibold text-emerald-600">
+                        {{ reporteFlujo.resumenPorDia[dia].compras }}
+                      </p>
+                    </div>
+                    <div>
+                      <p class="text-xs text-text-main/60">No compran</p>
+                      <p class="whitespace-nowrap font-semibold text-red-600">
+                        {{ reporteFlujo.resumenPorDia[dia].noCompras }}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+
+            <!-- ESCRITORIO: tabla original -->
+            <div class="table-wrap max-h-72 hidden md:block">
+              <table class="table-compact min-w-table-md text-left">
+                <thead class="bg-surface-dark">
+                  <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                    <th class="border-b border-border px-5 py-4">Día</th>
+                    <th class="border-b border-border px-5 py-4 text-right">Visitas</th>
+                    <th class="border-b border-border px-5 py-4 text-right text-emerald-300">Compras</th>
+                    <th class="border-b border-border px-5 py-4 text-right text-red-300">No Compras</th>
+                    <th class="border-b border-border px-5 py-4 text-right text-cyan-accent">Tasa Conversión</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (dia of (objectKeys(reporteFlujo.resumenPorDia).sort()); track dia) {
+                    <tr class="transition-colors hover:bg-bg-main/40">
+                      <td class="px-5 py-3 font-mono text-sm text-text-main/75">{{ dia }}</td>
+                      <td class="px-5 py-3 text-right text-sm font-medium">{{ reporteFlujo.resumenPorDia[dia].visitas }}</td>
+                      <td class="px-5 py-3 text-right text-sm font-semibold text-emerald-300">{{ reporteFlujo.resumenPorDia[dia].compras }}</td>
+                      <td class="px-5 py-3 text-right text-sm font-semibold text-red-300">{{ reporteFlujo.resumenPorDia[dia].noCompras }}</td>
+                      <td class="px-5 py-3 text-right text-sm font-bold text-cyan-accent">{{ reporteFlujo.resumenPorDia[dia].tasa.toFixed(2) }}%</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+
+        <!-- Tabla de registros detallados -->
+        @if (reporteFlujo.registros.length > 0) {
+          <section class="card overflow-hidden">
+            <div class="border-b border-border bg-surface-dark px-4 py-3">
+              <p class="text-sm font-semibold text-text-main">Registros Detallados ({{ reporteFlujo.registros.length }})</p>
+            </div>
+            <!-- MÓVIL: una tarjeta por registro -->
+            <div class="space-y-2 p-3 md:hidden">
+              @for (r of reporteFlujo.registros; track r.id) {
+                <article class="row-card">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="row-card__meta whitespace-nowrap font-mono">
+                      {{ r.fecha }} · {{ r.hora }}
+                    </p>
+                    @if (r.compro) {
+                      <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                        Sí compró
+                      </span>
+                    } @else {
+                      <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-500/25 bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600">
+                        No compró
+                      </span>
+                    }
+                  </div>
+                  <p class="mt-2 line-clamp-3 text-sm text-text-main/85" [title]="r.consulta">
+                    {{ r.consulta }}
+                  </p>
+                  <p class="mt-1 truncate text-xs text-text-main/60">
+                    {{ r.usuario?.nombreCompleto || r.usuario?.username || '—' }}
+                  </p>
+                </article>
+              }
+            </div>
+
+            <!-- ESCRITORIO: tabla original -->
+            <div class="table-wrap max-h-72 hidden md:block">
+              <table class="table-compact min-w-table-lg text-left">
+                <thead class="bg-surface-dark">
+                  <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                    <th class="border-b border-border px-4 py-3">Fecha</th>
+                    <th class="border-b border-border px-4 py-3 text-center">Hora</th>
+                    <th class="border-b border-border px-4 py-3">Consulta</th>
+                    <th class="border-b border-border px-4 py-3 text-center">¿Compró?</th>
+                    <th class="border-b border-border px-4 py-3">Registrado por</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (r of reporteFlujo.registros; track r.id) {
+                    <tr class="transition-colors hover:bg-bg-main/40">
+                      <td class="px-4 py-3 font-mono text-sm whitespace-nowrap text-text-main/75">{{ r.fecha }}</td>
+                      <td class="px-4 py-3 text-center text-sm text-text-main/75">{{ r.hora }}</td>
+                      <td class="max-w-cell-md truncate px-4 py-3 text-sm text-text-main/85" [title]="r.consulta">{{ r.consulta }}</td>
+                      <td class="px-4 py-3 text-center">
+                        @if (r.compro) {
+                          <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-300">Sí</span>
+                        } @else {
+                          <span class="inline-flex items-center gap-1 rounded-full border border-red-500/25 bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-300">No</span>
+                        }
+                      </td>
+                      <td class="px-4 py-3 text-sm text-text-main/60">{{ r.usuario?.nombreCompleto || r.usuario?.username || '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        } @else {
+          <section class="card p-0">
+            <app-empty-state
+              icon="inbox"
+              title="No hay registros de flujo"
+              hint="Usa «Nueva Entrada» para registrar la primera visita."
+            />
+          </section>
+        }
+        </div>
+      }
+    }
+
+    <!-- ==================== TAB: DEUDAS ==================== -->
+    @if (pestana === 'deudas') {
+      <app-deudas (cajaActualizada)="cargarCajaActiva()" />
+    }
+  }
+</div>
+
+<!-- ==================== MODAL: ABRIR CAJA ==================== -->
+@if (modalActivo === 'abrir') {
+  <app-modal
+    title="Abrir Caja"
+    ariaLabel="Abrir caja"
+    size="md"
+    (closed)="cerrarModal()"
+  >
+    <p class="mb-3 text-sm text-text-main/60">Declara los saldos iniciales por moneda:</p>
+
+    @if (ultimaSesion) {
+      <div class="mb-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2.5">
+        <p class="mb-1.5 text-xs font-semibold text-cyan-accent">
+          Saldo del día anterior (último cierre)
+        </p>
+        <div class="flex flex-wrap gap-2">
+          @for (s of ultimaSesion.saldoFinal ?? []; track s.moneda) {
+            @if (s.saldo !== null && s.saldo !== 0) {
+              <span class="inline-flex items-center gap-1 rounded-full border border-slate-500/30 bg-surface-darker/60 px-2.5 py-0.5 text-xs font-semibold text-text-main/85">
+                {{ s.moneda }}: {{ s.saldo | number: '1.2-2' }}
+              </span>
+            }
+          }
+        </div>
+        <p class="mt-1.5 text-xs text-text-main/40">
+          Los campos se precargaron con este saldo como referencia. Ajusta según el conteo físico.
+        </p>
+      </div>
+    }
+
+    <form [formGroup]="abrirForm" (ngSubmit)="onAbrirCaja()" class="flex flex-col gap-3">
+      @for (m of MONEDAS; track m) {
+        <div class="flex items-center gap-3">
+          <label class="w-12 text-xs font-bold tracking-wider text-text-main/60 uppercase">{{ m }}</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            [formControlName]="m"
+            placeholder="0.00"
+            class="input"
+          />
+        </div>
+      }
+
+      <div>
+        <label class="mb-1.5 block text-xs font-semibold tracking-wider text-text-main/60 uppercase">Notas de apertura</label>
+        <input
+          type="text"
+          formControlName="notasApertura"
+          maxlength="500"
+          placeholder="Ej: faltó $5 del conteo de ayer, se reportó diferencia"
+          class="input"
+        />
+      </div>
+
+      <div class="mt-2 flex justify-end gap-3 border-t border-border pt-3">
+        <button type="button" (click)="cerrarModal()" class="btn btn-ghost px-4 py-2.5">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="guardando" class="btn btn-primary px-5 py-2.5">
+          @if (guardando) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+            Abriendo...
+          } @else {
+            Abrir Caja
+          }
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: CERRAR CAJA ==================== -->
+@if (modalActivo === 'cerrar') {
+  <app-modal
+    title="Cerrar Caja"
+    ariaLabel="Cerrar caja"
+    size="md"
+    (closed)="cerrarModal()"
+  >
+    @if (caja) {
+      <div class="mb-4 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2.5">
+        <p class="mb-1.5 text-xs font-semibold text-cyan-accent">
+          Saldo esperado (apertura + movimientos)
+        </p>
+        <div class="flex flex-wrap gap-2">
+          @for (m of MONEDAS; track m) {
+            <span class="inline-flex items-center gap-1 rounded-full border border-slate-500/30 bg-surface-darker/60 px-2.5 py-0.5 text-xs font-semibold text-text-main/85">
+              {{ m }}: {{ balance(m) | number: '1.2-2' }}
+            </span>
+          }
+        </div>
+        <p class="mt-1.5 text-xs text-text-main/40">
+          Los campos se precargaron con este saldo como referencia. Ajusta según el conteo físico.
+        </p>
+      </div>
+    }
+
+    <p class="mb-4 text-sm text-text-main/60">Declara los saldos finales por moneda:</p>
+
+    <form [formGroup]="cerrarForm" (ngSubmit)="onCerrarCaja()" class="flex flex-col gap-3">
+      @for (m of MONEDAS; track m) {
+        <div class="flex items-center gap-3">
+          <label class="w-12 text-xs font-bold tracking-wider text-text-main/60 uppercase">{{ m }}</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            [formControlName]="m"
+            placeholder="0.00"
+            class="input"
+          />
+        </div>
+      }
+
+      <div>
+        <label class="mb-1.5 block text-xs font-semibold tracking-wider text-text-main/60 uppercase">Notas de cierre</label>
+        <input
+          type="text"
+          formControlName="notasCierre"
+          maxlength="500"
+          placeholder="Ej: faltaron $3 en efectivo, se registró diferencia"
+          class="input"
+        />
+      </div>
+
+      <div class="mt-2 flex justify-end gap-3 border-t border-border pt-3">
+        <button type="button" (click)="cerrarModal()" class="btn btn-ghost px-4 py-2.5">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="guardando" class="btn btn-danger px-5 py-2.5">
+          @if (guardando) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+            Cerrando...
+          } @else {
+            Cerrar Caja
+          }
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: MOVIMIENTO MANUAL ==================== -->
+@if (modalActivo === 'movimiento') {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <div class="relative max-h-modal w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-bold text-text-main">Nuevo Movimiento</h2>
+        <button type="button" (click)="cerrarModal()" class="p-2 -m-1 text-text-main/60 hover:text-text-main/85 transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="movimientoForm" (ngSubmit)="onCrearMovimiento()" class="flex flex-col gap-4">
+        <!-- Tipo -->
+        <div class="flex gap-2">
+          <button
+            type="button"
+            (click)="cambiarTipoMovimiento('INGRESO')"
+            [class]="movimientoForm.get('tipo')?.value === 'INGRESO' ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : 'border-border bg-surface-darker/50 text-text-main/75'"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            Ingreso
+          </button>
+          <button
+            type="button"
+            (click)="cambiarTipoMovimiento('EGRESO')"
+            [class]="movimientoForm.get('tipo')?.value === 'EGRESO' ? 'border-red-500/50 bg-red-500/15 text-red-300' : 'border-border bg-surface-darker/50 text-text-main/75'"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            Egreso
+          </button>
+        </div>
+
+        <!-- Concepto -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Concepto *</label>
+          <input
+            type="text"
+            formControlName="concepto"
+            placeholder="Ej: Venta de accesorio, Pago proveedor..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Monto -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Monto *</label>
+          <input
+            type="number"
+            min="0.01"
+            step="0.01"
+            formControlName="monto"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Moneda -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Moneda *</label>
+          <select
+            formControlName="moneda"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (m of MONEDAS; track m) {
+              <option [value]="m">{{ m }}</option>
+            }
+          </select>
+        </div>
+
+        @if (movimientoForm.get('tipo')?.value === 'INGRESO') {
+          <div class="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4">
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                formControlName="aplicarFondoReserva"
+                class="mt-0.5 h-4 w-4 rounded border-border bg-surface-darker/65 text-cyan-accent focus:ring-2 focus:ring-cyan-500/40"
+              />
+              <span>
+                <span class="block text-sm font-semibold text-text-main">Dejar fondo de reserva</span>
+                @if (movimientoForm.get('aplicarFondoReserva')?.value) {
+                  <span class="mt-0.5 block text-xs text-text-main/60">
+                    Se apartará {{ porcentajeFondoReserva }}%
+                    ({{ montoFondoReserva | number: '1.2-2' }} {{ movimientoForm.get('moneda')?.value }})
+                    para el fondo de reserva de la tienda.
+                  </span>
+                } @else {
+                  <span class="mt-0.5 block text-xs text-amber-300/80">
+                    Este ingreso no aportará al fondo de reserva.
+                  </span>
+                }
+              </span>
+            </label>
+          </div>
+        }
+
+        @if (movimientoForm.get('tipo')?.value === 'INGRESO') {
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">¿Registrar deuda asociada?</label>
+            <select
+              [value]="movimientoForm.get('registrarDeuda')?.value"
+              (change)="cambiarRegistroDeuda($any($event.target).value === 'true')"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            >
+              <option value="false">No</option>
+              <option value="true">Sí, registrar deuda</option>
+            </select>
+          </div>
+        }
+
+        @if (movimientoForm.get('tipo')?.value === 'INGRESO' && movimientoForm.get('registrarDeuda')?.value) {
+          <section class="flex flex-col gap-4 rounded-xl border border-border bg-surface-darker/35 p-4">
+            <div>
+              <h3 class="text-sm font-semibold text-text-main">Deuda asociada al ingreso</h3>
+              <p class="mt-1 text-xs text-text-main/50">Se creará como deuda saliente usando el monto del ingreso como base.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Acreedor *</label>
+              <select
+                formControlName="acreedor"
+                class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+              >
+                @for (acreedor of ACREEDORES; track acreedor) {
+                  <option [value]="acreedor">{{ acreedor }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Porcentaje del ingreso *</label>
+              <div class="relative">
+                <input
+                  type="number"
+                  min="0.01"
+                  max="100"
+                  step="0.01"
+                  formControlName="porcentaje"
+                  placeholder="0.00"
+                  class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+                />
+                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-text-main/50">%</span>
+              </div>
+              <p class="mt-1.5 text-xs text-text-main/60">
+                Monto de la deuda: {{ montoDeudaPorcentaje | number: '1.2-2' }} {{ movimientoForm.get('moneda')?.value }}
+              </p>
+            </div>
+          </section>
+        }
+
+        <!-- Método de pago -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Método de Pago *</label>
+          <select
+            formControlName="metodoPago"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (mp of METODOS_PAGO; track mp) {
+              <option [value]="mp">{{ metodoLabel(mp) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-border mt-1">
+          <button type="button" (click)="cerrarModal()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            [disabled]="guardando"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            @if (guardando) {
+              <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+              Guardando...
+            } @else {
+              Registrar
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ==================== MODAL: CONFIGURACIÓN FONDO DE RESERVA ==================== -->
+@if (modalActivo === 'fondo-config') {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <div class="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-bold text-text-main">Configurar Fondo de Reserva</h2>
+        <button type="button" (click)="cerrarModal()" class="p-2 -m-1 text-text-main/60 hover:text-text-main/85 transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="fondoConfigForm" (ngSubmit)="onGuardarConfigFondo()" class="flex flex-col gap-4">
+        <!-- Porcentaje de ingresos -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Porcentaje de reserva por ingreso (%) *</label>
+          <div class="relative">
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              formControlName="porcentajeAutomatico"
+              placeholder="10"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            />
+            <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-text-main/50">%</span>
+          </div>
+          <p class="mt-1.5 text-xs text-text-main/50">
+            Se aplica a ingresos manuales, ventas y servicios.
+          </p>
+        </div>
+
+        <!-- Activo/Inactivo -->
+        <div class="flex items-center gap-3">
+          <input
+            type="checkbox"
+            id="fondoActivo"
+            formControlName="activo"
+            class="h-4 w-4 rounded border-border bg-surface-darker/65 text-cyan-accent focus:ring-2 focus:ring-cyan-500/40"
+          />
+          <label for="fondoActivo" class="text-sm font-medium text-text-main cursor-pointer">
+            Fondo de reserva activo
+          </label>
+        </div>
+
+        <!-- Estado actual (solo lectura) -->
+        @if (fondoReserva && !fondoCargando) {
+          <div class="rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2.5">
+            <p class="mb-1.5 text-xs font-semibold text-cyan-accent">Estado actual del mes</p>
+            <div class="grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <p class="text-text-main/50">Total acumulado</p>
+                <p class="font-mono font-semibold text-cyan-accent">{{ fondoReserva.totalAcumuladoUSD | number: '1.2-2' }} USD</p>
+              </div>
+              <div>
+                <p class="text-text-main/50">Movimientos</p>
+                <p class="font-mono font-semibold text-text-main">{{ fondoReserva.totalMovimientos }}</p>
+              </div>
+              <div>
+                <p class="text-text-main/50">Mes/Año</p>
+                <p class="font-mono font-semibold text-text-main">{{ fondoReserva.mes }}/{{ fondoReserva.anio }}</p>
+              </div>
+              <div>
+                <p class="text-text-main/50">Desglose por moneda</p>
+                <p class="font-mono text-xs text-text-main/75">
+                  @for (m of (objectKeys(fondoReserva.desglosePorMoneda || {})); track m) {
+                    {{ m }}: {{ (fondoReserva.desglosePorMoneda || {})[m] | number: '1.2-2' }}
+                  } @empty { — }
+                </p>
+              </div>
+            </div>
+          </div>
+        }
+        @if (fondoCargando) {
+          <div class="flex justify-center py-4">
+            <span class="h-6 w-6 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent"></span>
+          </div>
+        }
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-border mt-1">
+          <button type="button" (click)="cerrarModal()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            [disabled]="guardando || fondoConfigForm.invalid"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-cyan-600 via-cyan-500 to-cyan-800 text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            @if (guardando) {
+              <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+              Guardando...
+            } @else {
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+              Guardar Configuración
+            }
+          </button>
+        </div>
+      </form>
+
+      <!-- Ajuste manual del fondo (requiere caja abierta) -->
+      <form [formGroup]="fondoAjusteForm" (ngSubmit)="onAjustarFondo()" class="mt-5 pt-5 border-t border-border flex flex-col gap-4">
+        <div>
+          <h3 class="text-sm font-bold text-text-main">Ajuste manual</h3>
+          <p class="mt-0.5 text-xs text-text-main/50">
+            Aporta efectivo de la caja al fondo o retíralo del fondo. Queda registrado como movimiento de caja.
+          </p>
+        </div>
+
+        <!-- Tipo de ajuste -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            (click)="fondoAjusteForm.patchValue({ tipo: 'APORTE' })"
+            [ngClass]="fondoAjusteForm.value.tipo === 'APORTE'
+              ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-accent'
+              : 'border-border bg-surface-darker/55 text-text-main/70 hover:border-slate-500'"
+            class="rounded-xl border px-3 py-2 text-sm font-semibold transition-all"
+          >
+            Aportar
+          </button>
+          <button
+            type="button"
+            (click)="fondoAjusteForm.patchValue({ tipo: 'RETIRO' })"
+            [ngClass]="fondoAjusteForm.value.tipo === 'RETIRO'
+              ? 'border-amber-500/60 bg-amber-500/10 text-amber-300'
+              : 'border-border bg-surface-darker/55 text-text-main/70 hover:border-slate-500'"
+            class="rounded-xl border px-3 py-2 text-sm font-semibold transition-all"
+          >
+            Retirar
+          </button>
+        </div>
+
+        <!-- Monto + moneda -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Monto *</label>
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              formControlName="monto"
+              placeholder="0.00"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Moneda *</label>
+            <select
+              formControlName="moneda"
+              class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            >
+              @for (m of MONEDAS; track m) {
+                <option [value]="m">{{ m }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- Motivo -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Motivo (opcional)</label>
+          <input
+            type="text"
+            formControlName="concepto"
+            maxlength="200"
+            placeholder="Ej: compra de repuesto, ajuste de conteo…"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        @if (!caja) {
+          <p class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            No hay una caja abierta. Ábrela para poder aportar o retirar del fondo.
+          </p>
+        }
+
+        <button
+          type="submit"
+          [disabled]="guardando || fondoAjusteForm.invalid || !caja"
+          class="inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-gradient-to-br from-cyan-600 via-cyan-500 to-cyan-800 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          @if (fondoAjusteForm.value.tipo === 'APORTE') {
+            Aportar al fondo
+          } @else {
+            Retirar del fondo
+          }
+        </button>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ==================== MODAL: FLUJO DE CLIENTES ==================== -->
+@if (modalActivo === 'flujo') {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <div class="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-bold text-text-main">Registrar Entrada de Cliente</h2>
+        <button type="button" (click)="cerrarModal()" class="p-2 -m-1 text-text-main/60 hover:text-text-main/85 transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <form [formGroup]="flujoForm" (ngSubmit)="onCrearFlujo()" class="flex flex-col gap-4">
+        <!-- Consulta -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">¿Qué preguntó o consultó? *</label>
+          <textarea
+            formControlName="consulta"
+            rows="3"
+            placeholder="Ej: Precio de laptop HP i5, ¿Tienen mouse inalámbrico?, Busco funda para iPhone 15..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 transition-all resize-none"
+          ></textarea>
+        </div>
+
+        <!-- ¿Compró? -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">¿Compró? *</label>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              (click)="flujoForm.patchValue({ compro: true })"
+              [class]="flujoForm.get('compro')?.value === true ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : 'border-border bg-surface-darker/50 text-text-main/75'"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              Sí, compró
+            </button>
+            <button
+              type="button"
+              (click)="flujoForm.patchValue({ compro: false })"
+              [class]="flujoForm.get('compro')?.value === false ? 'border-red-500/50 bg-red-500/15 text-red-300' : 'border-border bg-surface-darker/50 text-text-main/75'"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition-all"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              No compró
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-border mt-1">
+          <button type="button" (click)="cerrarModal()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            [disabled]="guardando"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-emerald-600 via-emerald-500 to-emerald-800 text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            @if (guardando) {
+              <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+              Guardando...
+            } @else {
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              Registrar Entrada
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ==================== MODAL: DETALLE DE MOVIMIENTO ==================== -->
+@if (movimientoDetalle || movimientoDetalleCargando) {
+  <app-modal
+    title="Detalle del movimiento"
+    subtitle="Registro de caja (solo lectura)"
+    ariaLabel="Detalle del movimiento de caja"
+    size="md"
+    (closed)="cerrarMovimientoDetalle()"
+  >
+    @if (movimientoDetalleCargando) {
+      <div class="flex justify-center py-8">
+        <span class="h-7 w-7 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      </div>
+    } @else if (movimientoDetalle) {
+      <div class="flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-darker/40 px-4 py-3">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-text-main/50">Monto</p>
+            <p
+              class="text-2xl font-extrabold"
+              [class]="esMovimientoEntrada(movimientoDetalle) ? 'text-emerald-300' : 'text-red-300'"
+            >
+              {{ esMovimientoEntrada(movimientoDetalle) ? '+' : '-' }}{{ movimientoDetalle.monto | number: '1.2-2' }}
+              <span class="text-sm font-semibold text-text-main/60">{{ movimientoDetalle.moneda }}</span>
+            </p>
+          </div>
+          <span
+            class="badge-status"
+            [class]="esMovimientoEntrada(movimientoDetalle) ? 'badge-success' : 'badge-danger'"
+          >
+            {{ esMovimientoEntrada(movimientoDetalle) ? 'Entrada' : 'Salida' }}
+          </span>
+        </div>
+
+        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">ID del movimiento</dt>
+            <dd class="mt-0.5"><app-entity-id [id]="movimientoDetalle.id" /></dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Tipo</dt>
+            <dd class="mt-0.5 font-mono text-xs text-text-main/80">{{ movimientoDetalle.tipo }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Método de pago</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ metodoLabel(movimientoDetalle.metodoPago) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Fecha</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ movimientoDetalle.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Registrado por</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">
+              {{ movimientoDetalle.usuario?.nombreCompleto || movimientoDetalle.usuario?.username || '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Sesión de caja</dt>
+            <dd class="mt-0.5">
+              <app-entity-id
+                [id]="movimientoDetalle.sesionCajaId"
+                [routerLink]="'/caja'"
+                [queryParams]="{ tab: 'consulta', sesion: movimientoDetalle.sesionCajaId }"
+              />
+            </dd>
+          </div>
+        </dl>
+
+        <div>
+          <p class="text-xs uppercase tracking-wider text-text-main/50">Concepto</p>
+          <p class="mt-0.5 rounded-xl border border-border bg-surface-darker/40 px-3 py-2 text-sm text-text-main/85">
+            {{ movimientoDetalle.concepto }}
+          </p>
+        </div>
+
+        @if (destinoMovimiento(movimientoDetalle); as destino) {
+          <div class="rounded-xl border border-cyan-500/25 bg-cyan-500/5 px-4 py-3">
+            <p class="text-xs text-text-main/60">Este movimiento fue generado por:</p>
+            <div class="mt-1 flex flex-wrap items-center gap-2">
+              <a
+                [routerLink]="destino.routerLink"
+                [queryParams]="destino.queryParams"
+                (click)="cerrarMovimientoDetalle()"
+                class="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-accent hover:underline"
+              >
+                Ver {{ destino.label }} →
+              </a>
+              <app-entity-id [id]="movimientoDetalle.referenciaId || ''" />
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </app-modal>
+}

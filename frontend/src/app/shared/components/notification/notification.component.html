@@ -1,0 +1,6 @@
+<div *ngIf="visible"
+     class="flex items-center justify-between px-5 py-1.5 border border-border rounded-md my-1 mx-auto w-full xs:my-0.5 xs:w-300 shadow-md text-text-light"
+     [ngClass]="{'bg-success': type === 'success', 'bg-error': type === 'error', 'bg-primary': type === 'info'}">
+  <p>{{ message }}</p>
+  <button (click)="close()" class="ml-2.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-text-light text-xl cursor-pointer hover:bg-white/10 transition-colors">×</button>
+</div>

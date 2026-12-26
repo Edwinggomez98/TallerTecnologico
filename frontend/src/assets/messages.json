@@ -1,0 +1,9 @@
+{
+  "login": {
+    "success": "Bienvenido al sistema",
+    "error": "Credenciales inválidas"
+  },
+  "generic": {
+    "error": "Ocurrió un error inesperado"
+  }
+}

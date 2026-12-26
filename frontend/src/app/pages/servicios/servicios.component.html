@@ -1,0 +1,1295 @@
+<div class="mx-auto flex min-h-full w-full max-w-content flex-col gap-3">
+  <app-page-header
+    eyebrow="Taller"
+    title="Servicios"
+    description="Recepción y gestión de equipos en el mostrador técnico."
+  >
+    <app-tabs-scroll
+      headerActions
+      [tabs]="tabs"
+      [activeId]="tab"
+      ariaLabel="Secciones de servicios"
+      (tabChange)="cambiarTabDesdeBarra($event)"
+    />
+  </app-page-header>
+
+  <!-- ==================== TAB: TALLER ==================== -->
+  @if (tab === "taller") {
+    <!-- Filtros -->
+    <section class="toolbar w-full flex-wrap justify-between gap-2">
+      <app-filter-chips
+        class="min-w-0 flex-1"
+        [chips]="chipsFiltro"
+        [activeId]="estadoFiltro"
+        ariaLabel="Filtrar por estado"
+        (chipChange)="aplicarFiltroEstadoDesdeChips($event)"
+      />
+
+      <div class="relative w-full min-w-56 flex-1 lg:max-w-80">
+        <svg
+          class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-main/40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          type="search"
+          [value]="searchTerm"
+          (input)="searchTerm = $any($event.target).value"
+          (keyup.enter)="onSearch()"
+          placeholder="Buscar orden, cliente, equipo…"
+          aria-label="Buscar orden, cliente o equipo"
+          class="w-full rounded-xl border border-border bg-bg-surface px-10 py-3 pr-12 text-sm text-text-main/85 placeholder:text-text-main/50 transition-all focus:border-cyan-500/40 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+        />
+        @if (searchTerm) {
+          <button
+            type="button"
+            (click)="limpiarBusqueda()"
+            class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-text-main/40 transition-colors hover:text-text-main/85"
+            aria-label="Limpiar búsqueda"
+          >
+            <svg
+              class="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- Tabla -->
+    @if (cargando) {
+      <section
+        class="bg-card border border-border rounded-2xl p-10 flex flex-col items-center gap-3 text-center"
+        aria-live="polite"
+      >
+        <span
+          class="w-8 h-8 rounded-full border-2 border-cyan-500/30 border-t-cyan-accent animate-spin"
+          aria-hidden="true"
+        ></span>
+        <p class="text-text-main/60 text-sm font-medium">
+          Cargando órdenes de servicio...
+        </p>
+      </section>
+    } @else {
+      <section class="card flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div
+          class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5"
+        >
+          <h2 class="text-base font-bold text-text-main">Equipos en taller</h2>
+          <p class="text-sm text-text-main/50">{{ ordenes.length }} orden(es)</p>
+        </div>
+
+        <!-- ============ MÓVIL: cada orden como tarjeta ============ -->
+        <div class="flex-1 space-y-2 overflow-y-auto p-3 md:hidden">
+          @for (o of ordenes; track o.id) {
+            @let acciones = accionesDisponibles(o);
+            <article class="row-card">
+              <!-- Cabecera: nº de orden (una sola línea) + estado -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 overflow-hidden">
+                  <p
+                    class="row-card__title whitespace-nowrap font-mono text-cyan-accent"
+                    [title]="o.numeroOrden"
+                  >
+                    {{ o.numeroOrden }}
+                  </p>
+                  <p class="row-card__meta mt-0.5">
+                    {{ o.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                  </p>
+                  <p class="mt-0.5 flex items-center gap-1 text-xs text-text-main/50">
+                    ID
+                    <app-entity-id [id]="o.id" [clickable]="true" (idClick)="abrirDetalle(o)" />
+                  </p>
+                </div>
+                <span class="badge-status shrink-0" [class]="badge(o.estado).classes">
+                  <span
+                    class="h-1.5 w-1.5 shrink-0 rounded-full"
+                    [class]="badge(o.estado).dot"
+                    aria-hidden="true"
+                  ></span>
+                  {{ badge(o.estado).label }}
+                </span>
+              </div>
+
+              <!-- Cliente -->
+              <div class="mt-2.5 border-t border-border pt-2.5">
+                <p
+                  class="row-card__title truncate"
+                  [title]="o.clienteNombre"
+                >
+                  {{ o.clienteNombre }}
+                </p>
+                <p
+                  class="row-card__meta truncate"
+                  [title]="o.clienteTelefono + (o.clienteCedula ? ' · ' + o.clienteCedula : '')"
+                >
+                  {{ o.clienteTelefono }}@if (o.clienteCedula) { · {{ o.clienteCedula }} }
+                </p>
+              </div>
+
+              <!-- Equipo -->
+              <div class="mt-2">
+                <p
+                  class="truncate text-sm text-text-main/85"
+                  [title]="lineaEquipo(o) + (o.numeroSerie ? ' · S/N: ' + o.numeroSerie : '')"
+                >
+                  {{ lineaEquipo(o) }}
+                </p>
+                @if (o.numeroSerie) {
+                  <p class="truncate font-mono text-xs text-text-main/50">
+                    S/N: {{ o.numeroSerie }}
+                  </p>
+                }
+              </div>
+
+              <!-- Falla / diagnóstico -->
+              <p
+                class="mt-2 line-clamp-3 text-sm leading-snug text-text-main/75"
+                [title]="o.fallaReportada"
+              >
+                {{ o.fallaReportada }}
+              </p>
+              @if (o.diagnosticoTecnico) {
+                <p class="mt-1 line-clamp-2 text-xs text-text-main/50">
+                  Diag: {{ o.diagnosticoTecnico }}
+                </p>
+              }
+              @if (o.notaInterna) {
+                <p class="mt-1 line-clamp-2 text-xs text-amber-700">
+                  Nota: {{ o.notaInterna }}
+                </p>
+              }
+
+              <!-- Técnico + presupuesto -->
+              <div class="mt-2.5 flex flex-wrap items-end justify-between gap-2">
+                <p class="min-w-0 text-xs text-text-main/60">
+                  <span class="font-medium text-text-main/75">Técnico:</span>
+                  <span class="break-words">{{ nombreTecnico(o) }}</span>
+                </p>
+                <div class="shrink-0 text-right">
+                  <p class="text-xs uppercase tracking-wider text-text-main/50">
+                    {{ o.montoEstimadoMoneda }}
+                  </p>
+                  <p class="whitespace-nowrap text-base font-bold text-text-main">
+                    {{ formatearNumero(o.montoEstimado) }}
+                  </p>
+                </div>
+              </div>
+              @if (o.abonoInicial > 0) {
+                <p class="mt-1 whitespace-nowrap text-xs text-emerald-700">
+                  Abono: {{ formatearNumero(o.abonoInicial) }}
+                  {{ o.monedaCobro ?? o.montoEstimadoMoneda }}
+                </p>
+              }
+
+              <!-- Acciones: botones táctiles (44px) + select a ancho completo -->
+              <div class="mt-3 flex items-center gap-2 border-t border-border pt-3">
+                @if (esAdmin) {
+                  <button
+                    type="button"
+                    (click)="generarPdfOrden(o)"
+                    title="Imprimir Ticket / PDF"
+                    [attr.aria-label]="'Imprimir ticket de la orden ' + o.numeroOrden"
+                    class="btn-icon h-11 w-11 border-cyan-500/25 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+                  >
+                    <svg
+                      class="h-5 w-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 9V2h12v7" />
+                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                      <rect x="6" y="14" width="12" height="8" />
+                    </svg>
+                  </button>
+                }
+                @if (
+                  o.estado === "RECIBIDO" ||
+                  o.estado === "EN_REVISION" ||
+                  o.estado === "ESPERANDO_REPUESTO"
+                ) {
+                  <button
+                    type="button"
+                    (click)="abrirCompletar(o)"
+                    title="Marcar como reparado"
+                    [attr.aria-label]="'Marcar como reparado la orden ' + o.numeroOrden"
+                    class="btn-icon h-11 w-11 border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    <svg
+                      class="h-5 w-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </button>
+                }
+                @if (o.estado !== "ENTREGADO" && o.estado !== "CANCELADO") {
+                  <button
+                    type="button"
+                    (click)="cancelarOrden(o)"
+                    title="Cancelar orden"
+                    [attr.aria-label]="'Cancelar la orden ' + o.numeroOrden"
+                    class="btn-icon h-11 w-11 border-red-500/25 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                  >
+                    <svg
+                      class="h-5 w-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </button>
+                }
+              </div>
+
+              @if (acciones.length) {
+                <select
+                  #accSel
+                  (change)="ejecutarAccion(o, accSel.value); accSel.value = ''"
+                  [attr.aria-label]="'Más acciones para la orden ' + o.numeroOrden"
+                  class="mt-2 min-h-11 w-full cursor-pointer rounded-xl border border-border bg-bg-surface px-3 py-2 text-sm font-medium text-text-main/85 outline-none transition-all focus:ring-2 focus:ring-cyan-500/40"
+                >
+                  <option value="" disabled>Pasar a…</option>
+                  @for (a of acciones; track a) {
+                    <option [value]="a">{{ accionLabel(a) }}</option>
+                  }
+                </select>
+              }
+            </article>
+          } @empty {
+            <app-empty-state
+              icon="clipboard"
+              [title]="
+                searchTerm || estadoFiltro
+                  ? 'Sin resultados para los filtros aplicados'
+                  : 'No hay equipos en taller'
+              "
+              hint="Usa la pestaña «Nueva Recepción» para registrar un equipo."
+            />
+          }
+        </div>
+
+        <!-- ============ ESCRITORIO: tabla original (sin cambios de estructura) ============ -->
+        <div class="table-wrap table-scroll hidden md:block">
+          <table class="table-compact w-full text-left table-fixed">
+            <thead class="bg-surface-dark">
+              <tr class="text-xs uppercase tracking-wider text-text-main/60">
+                <th class="w-col-orden whitespace-nowrap">Orden</th>
+                <th class="w-col-cliente whitespace-nowrap">Cliente</th>
+                <th class="w-col-equipo whitespace-nowrap">Equipo</th>
+                <th class="w-col-falla whitespace-nowrap">
+                  Falla / Diagnóstico
+                </th>
+                <th class="w-col-tecnico whitespace-nowrap">Técnico</th>
+                <th class="w-col-estimado text-right whitespace-nowrap">
+                  Estimado
+                </th>
+                <th class="w-col-estado text-center whitespace-nowrap">
+                  Estado
+                </th>
+                <th class="w-col-acciones text-center whitespace-nowrap">
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (o of ordenes; track o.id) {
+                <tr class="hover:bg-bg-main/40 transition-colors">
+                  <td class="px-2 py-1.5">
+                    <p class="font-mono text-xs text-cyan-accent font-semibold whitespace-nowrap">
+                      {{ o.numeroOrden }}
+                    </p>
+                    <p class="text-xs text-text-main/40 mt-1">
+                      {{ o.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                    </p>
+                    <app-entity-id [id]="o.id" [clickable]="true" (idClick)="abrirDetalle(o)" />
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <p
+                      class="line-clamp-2 font-medium leading-tight text-text-main"
+                      [title]="o.clienteNombre + ' · ' + o.clienteTelefono + (o.clienteCedula ? ' · ' + o.clienteCedula : '')"
+                    >
+                      {{ o.clienteNombre }} <span class="text-xs text-text-main/50">{{ o.clienteTelefono }} @if (o.clienteCedula) { · {{ o.clienteCedula }} }</span>
+                    </p>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <p
+                      class="line-clamp-2 text-sm leading-tight text-text-main/85"
+                      [title]="lineaEquipo(o) + (o.numeroSerie ? ' · S/N: ' + o.numeroSerie : '')"
+                    >{{ lineaEquipo(o) }} @if (o.numeroSerie) { <span class="font-mono text-xs text-text-main/50">· S/N: {{ o.numeroSerie }}</span> }</p>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <p
+                      class="line-clamp-2 text-sm leading-tight text-text-main/75"
+                      [title]="o.fallaReportada + (o.diagnosticoTecnico ? ' · Diag: ' + o.diagnosticoTecnico : '') + (o.notaInterna ? ' · Nota: ' + o.notaInterna : '')"
+                    >
+                      {{ o.fallaReportada }}
+                      @if (o.diagnosticoTecnico) { <span class="text-xs text-text-main/40"> · Diag: {{ o.diagnosticoTecnico }}</span> }
+                      @if (o.notaInterna) { <span class="text-xs text-amber-400/80"> · Nota: {{ o.notaInterna }}</span> }
+                    </p>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <p class="text-sm text-text-main/85 break-words">
+                      {{ nombreTecnico(o) }}
+                    </p>
+                    @if (o.tecnico && o.tecnico.username && o.tecnico.username !== o.tecnico.nombreCompleto) {
+                      <p class="text-xs text-text-main/40 break-words">Usuario: {{ o.tecnico.username }}</p>
+                    }
+                  </td>
+                  <td class="px-2 py-1.5 text-right">
+                    <div class="flex flex-col items-end leading-tight">
+                      <span class="text-xs font-semibold uppercase tracking-wider text-text-main/50">
+                        {{ o.montoEstimadoMoneda }}
+                      </span>
+                      <span class="font-medium text-text-main">
+                        {{ formatearNumero(o.montoEstimado) }}
+                      </span>
+                    </div>
+                    @if (o.abonoInicial > 0) {
+                      <p class="text-xs text-emerald-status mt-1">
+                        Abono: {{ formatearNumero(o.abonoInicial) }}
+                        {{ o.monedaCobro ?? o.montoEstimadoMoneda }}
+                      </p>
+                    }
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <span
+                      class="badge-status"
+                      [class]="badge(o.estado).classes"
+                      [title]="badge(o.estado).label"
+                    >
+                      <span class="h-1.5 w-1.5 shrink-0 rounded-full" [class]="badge(o.estado).dot" aria-hidden="true"></span>
+                      {{ badge(o.estado).label }}
+                    </span>
+                  </td>
+                  <td class="px-2 py-1.5">
+                    <div class="flex flex-nowrap items-center justify-center gap-0.5">
+                        @if (esAdmin) {
+                          <button
+                            type="button"
+                            (click)="generarPdfOrden(o)"
+                            title="Imprimir Ticket / PDF"
+                            class="btn-icon h-8 w-8 border-cyan-500/25 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+                          >
+                            <svg
+                              class="w-4 h-4"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M6 9V2h12v7" />
+                              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                              <rect x="6" y="14" width="12" height="8" />
+                            </svg>
+                          </button>
+                        }
+                        @if (
+                          o.estado === "RECIBIDO" ||
+                          o.estado === "EN_REVISION" ||
+                          o.estado === "ESPERANDO_REPUESTO"
+                        ) {
+                          <button
+                            type="button"
+                            (click)="abrirCompletar(o)"
+                            title="Marcar como reparado"
+                            class="btn-icon h-8 w-8 border-emerald-500/25 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                          >
+                            <svg
+                              class="w-4 h-4"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                          </button>
+                        }
+                        @if (o.estado !== "ENTREGADO" && o.estado !== "CANCELADO") {
+                          <button
+                            type="button"
+                            (click)="cancelarOrden(o)"
+                            title="Cancelar orden"
+                            class="btn-icon h-8 w-8 border-red-500/25 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                          >
+                            <svg
+                              class="w-4 h-4"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M6 6l12 12M18 6 6 18" />
+                            </svg>
+                          </button>
+                        }
+                      @let acciones = accionesDisponibles(o);
+                      @if (acciones.length) {
+                        <select
+                          #accSel
+                          (change)="ejecutarAccion(o, accSel.value); accSel.value = ''"
+                          title="Más acciones"
+                          class="h-8 w-28 min-w-0 cursor-pointer rounded-lg border border-border bg-surface-darker/65 px-1 py-1 text-xs font-medium text-text-main/85 outline-none transition-all focus:ring-2 focus:ring-cyan-500/40"
+                        >
+                          <option value="" disabled>Más…</option>
+                          @for (a of acciones; track a) {
+                            <option [value]="a" class="bg-surface-darker text-text-main/85">
+                              {{ accionLabel(a) }}
+                            </option>
+                          }
+                        </select>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="p-0">
+                    <app-empty-state
+                      icon="clipboard"
+                      [title]="
+                        searchTerm || estadoFiltro
+                          ? 'Sin resultados para los filtros aplicados'
+                          : 'No hay equipos en taller'
+                      "
+                      hint="Usa la pestaña «Nueva Recepción» para registrar un equipo."
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- ==================== TAB: RECEPCIÓN ==================== -->
+  @if (tab === "recepcion") {
+    <section
+      class="max-w-form rounded-2xl border border-border bg-card shadow-card"
+    >
+      <div class="p-5 border-b border-border">
+        <h2 class="text-lg font-bold text-text-main">Nueva Recepción</h2>
+        <p class="text-sm text-text-main/50">
+          Registra un equipo recibido en el mostrador.
+        </p>
+      </div>
+
+      <form
+        class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4"
+        [formGroup]="recepcionForm"
+        (ngSubmit)="onSubmit()"
+      >
+        <!-- Datos del cliente -->
+        <div class="sm:col-span-2">
+          <p
+            class="text-xs font-semibold uppercase tracking-wider text-cyan-accent mb-3"
+          >
+            Datos del cliente
+          </p>
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-nombre"
+          >
+            Nombre *
+          </label>
+          <input
+            id="r-nombre"
+            type="text"
+            formControlName="clienteNombre"
+            placeholder="Nombre y apellido"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+          @if (f["clienteNombre"].touched && f["clienteNombre"].errors) {
+            <p class="mt-1 text-xs text-red-400">El nombre es obligatorio.</p>
+          }
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-cedula"
+          >
+            Cédula
+          </label>
+          <input
+            id="r-cedula"
+            type="text"
+            formControlName="clienteCedula"
+            placeholder="Opcional"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-telefono"
+          >
+            Teléfono *
+          </label>
+          <input
+            id="r-telefono"
+            type="tel"
+            formControlName="clienteTelefono"
+            placeholder="Número de contacto"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+          @if (f["clienteTelefono"].touched && f["clienteTelefono"].errors) {
+            <p class="mt-1 text-xs text-red-400">El teléfono es obligatorio.</p>
+          }
+        </div>
+
+        <!-- Datos del equipo -->
+        <div class="sm:col-span-2">
+          <p
+            class="text-xs font-semibold uppercase tracking-wider text-cyan-accent mb-3 mt-4"
+          >
+            Datos del equipo
+          </p>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-tipo"
+          >
+            Tipo de equipo *
+          </label>
+          <select
+            id="r-tipo"
+            formControlName="tipoEquipo"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          >
+            @for (tipo of tiposEquipo; track tipo) {
+              <option [value]="tipo">{{ tipo }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-marca"
+          >
+            Marca y modelo
+          </label>
+          <input
+            id="r-marca"
+            type="text"
+            formControlName="marcaModelo"
+            placeholder="Ej: iPhone 13, Lenovo IdeaPad 3"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-serie"
+          >
+            Número de serie / IMEI
+          </label>
+          <input
+            id="r-serie"
+            type="text"
+            formControlName="numeroSerie"
+            placeholder="Opcional"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-clave"
+          >
+            Clave / patrón
+          </label>
+          <input
+            id="r-clave"
+            type="text"
+            formControlName="clavePatron"
+            placeholder="Opcional"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-accesorios"
+          >
+            Accesorios entregados
+          </label>
+          <input
+            id="r-accesorios"
+            type="text"
+            formControlName="accesorios"
+            placeholder="Ej: cargador, funda, caja"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Diagnóstico / Estado -->
+        <div class="sm:col-span-2">
+          <p
+            class="text-xs font-semibold uppercase tracking-wider text-cyan-accent mb-3 mt-4"
+          >
+            Falla y presupuesto
+          </p>
+        </div>
+
+        <div class="sm:col-span-2">
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-falla"
+          >
+            Falla reportada *
+          </label>
+          <textarea
+            id="r-falla"
+            formControlName="fallaReportada"
+            rows="3"
+            placeholder="Describe el problema reportado por el cliente..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all resize-none"
+          ></textarea>
+          @if (f["fallaReportada"].touched && f["fallaReportada"].errors) {
+            <p class="mt-1 text-xs text-red-400">
+              Describe la falla reportada.
+            </p>
+          }
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-monto"
+          >
+            Monto estimado
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="r-monto"
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="montoEstimado"
+              placeholder="0.00"
+              class="flex-1 w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+            />
+            <select
+              formControlName="montoEstimadoMoneda"
+              aria-label="Moneda del monto estimado"
+              class="w-currency shrink-0 rounded-xl border border-border bg-surface-darker/65 px-3 py-3 text-sm text-text-main/85 outline-none transition-all focus:ring-2 focus:ring-cyan-500/40"
+            >
+              @for (m of MONEDAS; track m) {
+                <option [value]="m">{{ m }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-abono"
+          >
+            Abono inicial
+          </label>
+          <input
+            id="r-abono"
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="abonoInicial"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Técnico responsable y nota interna -->
+        <div class="sm:col-span-2">
+          <p
+            class="text-xs font-semibold uppercase tracking-wider text-cyan-accent mb-3 mt-4"
+          >
+            Asignación
+          </p>
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-tecnico"
+          >
+            Técnico responsable
+          </label>
+          <select
+            id="r-tecnico"
+            formControlName="tecnicoId"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          >
+            <option [ngValue]="null">Sin asignar</option>
+            @for (t of tecnicos; track t.id) {
+              <option [ngValue]="t.id">{{ t.nombreCompleto || t.username }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label
+            class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5"
+            for="r-nota"
+          >
+            Nota / comentarios
+          </label>
+          <input
+            id="r-nota"
+            type="text"
+            formControlName="notaInterna"
+            placeholder="Ej: cliente dejó contraseña, reparación urgente..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <div
+          class="sm:col-span-2 flex justify-end gap-3 pt-3 border-t border-border mt-2"
+        >
+          <button
+            type="button"
+            (click)="cambiarTab('taller')"
+            class="inline-flex items-center justify-center px-4 py-3 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 hover:bg-text-main/10 transition-all duration-150"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            [disabled]="guardando"
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark px-5 py-3 text-sm font-semibold text-white shadow-brand-glow transition-all duration-150 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            @if (guardando) {
+              <svg
+                class="w-4 h-4 animate-spin"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" stroke-opacity="0.25" />
+                <path d="M12 2a10 10 0 0 1 10 10" stroke-opacity="1" />
+              </svg>
+              Guardando...
+            } @else {
+              <svg
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+                />
+                <path d="M17 21v-8H7v8M7 3v5h8" />
+              </svg>
+              Registrar recepción
+            }
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+<!-- ==================== MODAL: REGISTRAR ABONO ==================== -->
+@if (abonoModalOpen && abonoOrden) {
+  <app-modal
+    title="Registrar Abono"
+    size="md"
+    [footer]="true"
+    (closed)="cerrarAbono()"
+  >
+      <!-- Resumen de la orden -->
+      <div class="bg-surface-darker/50 border border-border rounded-xl p-4 mb-5">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="font-mono text-xs text-cyan-accent font-semibold">{{ abonoOrden.numeroOrden }}</span>
+          <span class="text-text-main/40">·</span>
+          <span class="text-sm text-text-main/85">{{ abonoOrden.clienteNombre }}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Total</p>
+            <p class="text-sm font-bold text-text-main">{{ formatearMonto(abonoOrden.total, monedaServicio(abonoOrden)) }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Pagado</p>
+            <p class="text-sm font-bold text-emerald-300">{{ formatearMonto(abonoOrden.abonoInicial, monedaServicio(abonoOrden)) }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Pendiente</p>
+            <p class="text-sm font-bold text-amber-300">{{ formatearMonto(pendiente(abonoOrden), monedaServicio(abonoOrden)) }}</p>
+          </div>
+        </div>
+      </div>
+
+      <form id="abono-form" [formGroup]="abonoForm" (ngSubmit)="onRegistrarAbono()" class="flex flex-col gap-4">
+        <!-- Monto -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Monto a abonar *</label>
+          <input
+            type="number"
+            min="0.01"
+            step="0.01"
+            formControlName="monto"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+          @if (
+            abonoOrden.total > 0 &&
+            (abonoForm.get('monto')?.value ?? 0) > pendiente(abonoOrden)
+          ) {
+            <p class="mt-1 text-xs text-amber-400/80">
+              El abono supera el saldo pendiente
+              ({{ formatearNumero(pendiente(abonoOrden)) }}).
+            </p>
+          }
+        </div>
+
+        <!-- Moneda -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Moneda *</label>
+          <select
+            formControlName="moneda"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (m of MONEDAS; track m) {
+              <option [value]="m" [disabled]="m !== monedaServicio(abonoOrden)">{{ m }}</option>
+            }
+          </select>
+          <p class="mt-1 text-xs text-text-main/40">Todos los pagos de la orden deben usar {{ monedaServicio(abonoOrden) }}.</p>
+        </div>
+
+        <!-- Método de pago -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Método de Pago *</label>
+          <select
+            formControlName="metodoPago"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (mp of METODOS_PAGO; track mp) {
+              <option [value]="mp">{{ metodoLabel(mp) }}</option>
+            }
+          </select>
+        </div>
+
+      </form>
+      <div modalFooter>
+        <button type="button" (click)="cerrarAbono()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          form="abono-form"
+          [disabled]="guardandoAbono"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          @if (guardandoAbono) {
+            <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+            Guardando...
+          } @else {
+            Registrar Abono
+          }
+        </button>
+      </div>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: COMPLETAR / MARCAR REPARADO ==================== -->
+@if (completarModalOpen && completarOrden) {
+  <app-modal
+    title="Completar Orden"
+    size="md"
+    [footer]="true"
+    (closed)="cerrarCompletar()"
+  >
+      <!-- Resumen de la orden -->
+      <div class="bg-surface-darker/50 border border-border rounded-xl p-4 mb-5">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="font-mono text-xs text-cyan-accent font-semibold">{{ completarOrden.numeroOrden }}</span>
+          <span class="text-text-main/40">·</span>
+          <span class="text-sm text-text-main/85">{{ completarOrden.clienteNombre }}</span>
+        </div>
+        <p class="text-xs text-text-main/60">
+          {{ lineaEquipo(completarOrden) }} · Presupuesto:
+          {{ formatearMonto(completarOrden.montoEstimado, completarOrden.montoEstimadoMoneda) }}
+        </p>
+      </div>
+
+      <form id="completar-form" [formGroup]="completarForm" (ngSubmit)="onCompletar()" class="flex flex-col gap-4">
+        <!-- Opinión del técnico -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Opinión del técnico *</label>
+          <textarea
+            formControlName="diagnosticoTecnico"
+            rows="3"
+            placeholder="Diagnóstico, trabajo realizado, recomendaciones..."
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all resize-none"
+          ></textarea>
+          @if (completarForm.get("diagnosticoTecnico")?.touched && completarForm.get("diagnosticoTecnico")?.errors) {
+            <p class="mt-1 text-xs text-red-400">La opinión del técnico es obligatoria.</p>
+          }
+        </div>
+
+        <!-- Costo de repuestos -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Costo de repuestos</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="costoRepuestos"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Monto total a cobrar + moneda -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Total a cobrar *</label>
+          <div class="flex gap-2">
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="total"
+              placeholder="0.00"
+              class="flex-1 w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+            />
+            <select
+              formControlName="moneda"
+              aria-label="Moneda del cobro"
+              class="w-currency shrink-0 rounded-xl border border-border bg-surface-darker/65 px-3 py-2.5 text-sm text-text-main/85 outline-none transition-all focus:ring-2 focus:ring-cyan-500/40"
+            >
+              @for (m of MONEDAS; track m) {
+                <option
+                  [value]="m"
+                  [disabled]="(completarOrden.montoPagado > 0 || completarOrden.abonoInicial > 0) && m !== monedaServicio(completarOrden)"
+                >{{ m }}</option>
+              }
+            </select>
+          </div>
+          <p class="mt-2 text-xs text-text-main/40">
+            Monto que se cobrará al cliente (puedes ajustar el precio si cambió respecto al presupuesto de
+            {{ formatearMonto(completarOrden.montoEstimado, completarOrden.montoEstimadoMoneda) }}).
+          </p>
+        </div>
+
+      </form>
+      <div modalFooter>
+        <button type="button" (click)="cerrarCompletar()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          form="completar-form"
+          [disabled]="guardandoCompletar"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          @if (guardandoCompletar) {
+            <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+            Guardando...
+          } @else {
+            Marcar como Reparado
+          }
+        </button>
+      </div>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: ENTREGA / COBRO FINAL ==================== -->
+@if (entregaModalOpen && entregaOrden) {
+  <app-modal
+    title="Entregar y Cobrar"
+    size="md"
+    [footer]="true"
+    (closed)="cerrarEntrega()"
+  >
+      <!-- Resumen de la orden -->
+      <div class="bg-surface-darker/50 border border-border rounded-xl p-4 mb-5">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="font-mono text-xs text-cyan-accent font-semibold">{{ entregaOrden.numeroOrden }}</span>
+          <span class="text-text-main/40">·</span>
+          <span class="text-sm text-text-main/85">{{ entregaOrden.clienteNombre }}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Total</p>
+            <p class="text-sm font-bold text-text-main">{{ formatearMonto(entregaOrden.total, monedaServicio(entregaOrden)) }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Abonado</p>
+            <p class="text-sm font-bold text-emerald-300">{{ formatearMonto(entregaOrden.abonoInicial, monedaServicio(entregaOrden)) }}</p>
+          </div>
+          <div>
+            <p class="text-xs text-text-main/60 uppercase">Pendiente</p>
+            <p class="text-sm font-bold text-amber-300">{{ formatearMonto(pendiente(entregaOrden), monedaServicio(entregaOrden)) }}</p>
+          </div>
+        </div>
+      </div>
+
+      <form id="entrega-form" [formGroup]="entregaForm" (ngSubmit)="onEntregar()" class="flex flex-col gap-4">
+        <!-- Monto a cobrar -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Monto a cobrar *</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="monto"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 placeholder:text-text-main/40 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          />
+        </div>
+
+        <!-- Moneda -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Moneda *</label>
+          <select
+            formControlName="moneda"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (m of MONEDAS; track m) {
+              <option [value]="m" [disabled]="m !== monedaServicio(entregaOrden)">{{ m }}</option>
+            }
+          </select>
+          <p class="mt-1 text-xs text-text-main/40">Todos los pagos de la orden deben usar {{ monedaServicio(entregaOrden) }}.</p>
+        </div>
+
+        <!-- Método de pago -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-text-main/60 mb-1.5">Método de Pago *</label>
+          <select
+            formControlName="metodoPago"
+            class="w-full rounded-xl border border-border bg-surface-darker/65 text-text-main/85 text-sm px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 transition-all"
+          >
+            @for (mp of METODOS_PAGO; track mp) {
+              <option [value]="mp">{{ metodoLabel(mp) }}</option>
+            }
+          </select>
+        </div>
+
+      </form>
+      <div modalFooter>
+        <button type="button" (click)="cerrarEntrega()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-border bg-surface-darker/55 text-text-main/85 text-sm font-semibold hover:border-slate-500 transition-all">
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          form="entrega-form"
+          [disabled]="guardandoEntrega"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-transparent bg-gradient-to-br from-brand-mark via-secondary to-brand-markDark text-white text-sm font-semibold hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          @if (guardandoEntrega) {
+            <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+            Guardando...
+          } @else {
+            Confirmar Entrega y Cobro
+          }
+        </button>
+      </div>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: DETALLE DE ORDEN ==================== -->
+@if (ordenDetalle || ordenDetalleCargando) {
+  <app-modal
+    title="Detalle de la orden"
+    subtitle="Orden de servicio (solo lectura)"
+    ariaLabel="Detalle de la orden de servicio"
+    size="lg"
+    (closed)="cerrarDetalle()"
+  >
+    @if (ordenDetalleCargando) {
+      <div class="flex justify-center py-8">
+        <span class="h-7 w-7 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      </div>
+    } @else if (ordenDetalle) {
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-darker/40 px-4 py-3">
+          <div>
+            <p class="font-mono text-lg font-bold text-cyan-accent">{{ ordenDetalle.numeroOrden }}</p>
+            <div class="mt-0.5 flex items-center gap-1 text-xs text-text-main/50">
+              ID
+              <app-entity-id [id]="ordenDetalle.id" />
+            </div>
+          </div>
+          <span class="badge-status" [class]="badge(ordenDetalle.estado).classes">
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full" [class]="badge(ordenDetalle.estado).dot" aria-hidden="true"></span>
+            {{ badge(ordenDetalle.estado).label }}
+          </span>
+        </div>
+
+        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Cliente</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ ordenDetalle.clienteNombre }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Teléfono / Cédula</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">
+              {{ ordenDetalle.clienteTelefono }} · {{ ordenDetalle.clienteCedula || '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Equipo</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ lineaEquipo(ordenDetalle) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Nº de serie</dt>
+            <dd class="mt-0.5 font-mono text-sm text-text-main/85">{{ ordenDetalle.numeroSerie || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Técnico</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ nombreTecnico(ordenDetalle) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Ingreso</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ ordenDetalle.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+        </dl>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-text-main/50">Falla reportada</p>
+            <p class="mt-0.5 rounded-xl border border-border bg-surface-darker/40 px-3 py-2 text-sm text-text-main/85">
+              {{ ordenDetalle.fallaReportada }}
+            </p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-text-main/50">Diagnóstico técnico</p>
+            <p class="mt-0.5 rounded-xl border border-border bg-surface-darker/40 px-3 py-2 text-sm text-text-main/85">
+              {{ ordenDetalle.diagnosticoTecnico || 'Sin diagnóstico registrado' }}
+            </p>
+          </div>
+        </div>
+
+        @if (ordenDetalle.notaInterna) {
+          <p class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+            Nota interna: {{ ordenDetalle.notaInterna }}
+          </p>
+        }
+
+        <dl class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-bg-main p-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Estimado</dt>
+            <dd class="mt-0.5 font-semibold text-text-main/85">
+              {{ formatearMonto(ordenDetalle.montoEstimado, ordenDetalle.montoEstimadoMoneda) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Total</dt>
+            <dd class="mt-0.5 font-semibold text-text-main/85">
+              {{ formatearMonto(ordenDetalle.total, ordenDetalle.monedaCobro ?? ordenDetalle.montoEstimadoMoneda) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Pagado</dt>
+            <dd class="mt-0.5 font-semibold text-emerald-300">
+              {{ formatearMonto(ordenDetalle.montoPagado, ordenDetalle.monedaCobro ?? ordenDetalle.montoEstimadoMoneda) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Pendiente</dt>
+            <dd class="mt-0.5 font-semibold text-amber-300">
+              {{ formatearMonto(pendiente(ordenDetalle), ordenDetalle.monedaCobro ?? ordenDetalle.montoEstimadoMoneda) }}
+            </dd>
+          </div>
+        </dl>
+
+        <div>
+          <p class="mb-1 text-xs uppercase tracking-wider text-text-main/50">Pagos en caja</p>
+          @if (pagosOrden.length) {
+            <ul class="divide-y divide-border rounded-xl border border-border">
+              @for (mov of pagosOrden; track mov.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <div>
+                    <p class="font-semibold text-emerald-300">
+                      +{{ mov.monto | number: '1.2-2' }} {{ mov.moneda }}
+                    </p>
+                    <p class="text-xs text-text-main/55">
+                      {{ mov.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ metodoLabel(mov.metodoPago) }} · {{ mov.concepto }}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <app-entity-id [id]="mov.id" />
+                    <a
+                      routerLink="/caja"
+                      [queryParams]="{ tab: 'caja', movimiento: mov.id }"
+                      (click)="cerrarDetalle()"
+                      class="text-xs font-semibold text-cyan-accent hover:underline"
+                    >Ver en caja</a>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="rounded-xl border border-dashed border-border px-3 py-2 text-sm text-text-main/50">
+              Esta orden no tiene pagos registrados en caja.
+            </p>
+          }
+        </div>
+      </div>
+    }
+  </app-modal>
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es" class="dark-theme">
+<head>
+  <meta charset="utf-8">
+  <title>Taller Tecnológico</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Taller Tecnológico — sistema de tienda y taller">
+  <!-- Basic hardening: no referrer leakage of tokens in URLs -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+
+  <!-- ============================================================
+       SPLASH SCREEN NATIVO (carga inmediata, antes del bundle de Angular)
+
+       Angular reemplaza el contenido de <app-root> al bootstrap, así que
+       este splash desaparece solo en cuanto la app renderiza su primer frame.
+       CSS 100 % inline: visible incluso antes de que se cargue styles.css.
+       Tema único (claro): la app ya no tiene conmutador de tema.
+       ============================================================ -->
+  <style>
+    #boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+      background: rgb(var(--color-bg-main, 13 17 23));
+      color: rgb(var(--color-text-main, 230 237 243));
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    #boot-splash .boot-splash__brand {
+      width: 56px;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      border-radius: 16px;
+      background: linear-gradient(
+        135deg,
+        rgb(var(--color-brand-400, 34 211 238)),
+        rgb(var(--color-brand-700, 14 116 144))
+      );
+      color: rgb(var(--color-highlight, 255 255 255));
+      font-weight: 800;
+      font-size: 1.3rem;
+      letter-spacing: 0.05em;
+      box-shadow: 0 10px 22px rgb(var(--color-primary, 8 145 178) / 0.35);
+    }
+
+    #boot-splash .boot-splash__spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid rgb(var(--color-primary, 8 145 178) / 0.25);
+      border-top-color: rgb(var(--color-brand-700, 14 116 144));
+      border-radius: 50%;
+      animation: boot-splash-spin 0.8s linear infinite;
+    }
+
+    @keyframes boot-splash-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #boot-splash .boot-splash__app {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    #boot-splash .boot-splash__hint {
+      margin-top: -0.4rem;
+      font-size: 0.8rem;
+      opacity: 0.55;
+    }
+
+    /* Usuarios con movimiento reducido */
+    @media (prefers-reduced-motion: reduce) {
+      #boot-splash .boot-splash__spinner {
+        animation-duration: 1.6s;
+      }
+    }
+  </style>
+</head>
+<body class="bg-bg-main text-text-main font-sans">
+  <app-root>
+    <div id="boot-splash" aria-label="Cargando Taller Tecnológico" role="status">
+      <div class="boot-splash__brand" aria-hidden="true">CT</div>
+      <div class="boot-splash__spinner" aria-hidden="true"></div>
+      <div class="boot-splash__app">Taller Tecnológico</div>
+      <div class="boot-splash__hint">Cargando aplicación…</div>
+    </div>
+  </app-root>
+  <noscript>
+    <div style="position:fixed;inset:0;display:grid;place-items:center;background:rgb(var(--color-bg-main, 13 17 23));color:rgb(var(--color-text-main, 230 237 243));font-family:system-ui,sans-serif;text-align:center;padding:1rem;">
+      Para usar Taller Tecnológico debes habilitar JavaScript.
+    </div>
+  </noscript>
+</body>
+</html>

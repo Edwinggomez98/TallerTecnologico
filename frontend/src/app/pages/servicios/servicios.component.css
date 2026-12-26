@@ -1,0 +1,63 @@
+/* Servicios Component — estilos base */
+/* Todo el diseño se resuelve con utilidades Tailwind en la plantilla */
+
+:host {
+  display: block;
+  width: 100%;
+}
+
+/* ===== Tabla (escritorio >= md) ===== */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-scroll th,
+.table-scroll td {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Celdas con textos cortos que no deben romperse en mitad de palabra */
+.table-scroll .whitespace-nowrap-cell {
+  white-space: nowrap;
+}
+
+/* Longitudes mínimas para que las columnas no se colapseen */
+.table-scroll table th {
+  min-width: 0;
+}
+
+.table-scroll .badge-status::before {
+  content: none;
+}
+
+/* Scrolling suave con scrollbar estilizada */
+.table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-text-main) / 0.3);
+  border-radius: 9999px;
+}
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-text-main) / 0.5);
+}
+
+/* ===== Móvil: la tabla NO se muestra (hidden md:block) =====
+   Las órdenes se dibujan como tarjetas (.row-card). Por eso ya no se
+   necesita ni el `min-width` forzado ni la columna de Acciones fija
+   (sticky), que era lo que tapaba las columnas Cliente/Equipo. */
+.row-card .badge-status::before {
+  content: none;
+}

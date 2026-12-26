@@ -1,0 +1,7 @@
+/* Dashboard Component - Minimal base styles */
+/* All styling is handled via Tailwind utility classes in the template */
+
+:host {
+  display: block;
+  width: 100%;
+}

@@ -1,0 +1,7 @@
+/* Settings Component - Minimal base styles */
+/* All styling is now handled via Tailwind utility classes in the template */
+
+:host {
+  display: block;
+  width: 100%;
+}

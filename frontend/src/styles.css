@@ -1,0 +1,362 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================
+   BRAND COLOR TOKENS (CSS variables) — TEMA OSCURO
+   Paleta única. Cualquier ajuste de tema se hace aquí.
+   Mapeada a Tailwind en tailwind.config.js para que los
+   modificadores de opacidad sigan funcionando
+   (rgb(var(--color-x) / <alpha-value>)).
+   ========================================================= */
+@layer base {
+  :root {
+    /* ---- Fondos ---- */
+    --color-bg-main: 13 17 23; /* #0D1117 — fondo de la app */
+    --color-bg-surface: 22 27 34; /* #161B22 — tarjetas, tablas, header/sidebar */
+    --color-surface-muted: 33 38 45; /* #21262D — inputs, hover, cabeceras de tabla */
+    --color-surface-elevated: 42 50 61; /* #2A323D — modales, menús, dropdowns */
+
+    /* ---- Texto ---- */
+    --color-text-main: 230 237 243; /* #E6EDF3 */
+    --color-text-secondary: 201 209 217; /* #C9D1D9 */
+    --color-text-muted: 139 148 158; /* #8B949E */
+
+    /* ---- Bordes ---- */
+    --color-border: 48 54 61; /* #30363D */
+    --color-border-strong: 72 79 88; /* #484F58 */
+
+    /* ---- Marca (cyan) ---- */
+    --color-primary: 8 145 178; /* #0891B2 — brand-600, acciones */
+    --color-brand-400: 34 211 238; /* #22D3EE — acentos sobre oscuro */
+    --color-brand-700: 14 116 144; /* #0E7490 */
+
+    /* ---- Estados ---- */
+    --color-success: 52 211 153; /* #34D399 — emerald-400 */
+    --color-danger: 248 113 113; /* #F87171 — red-400 */
+    --color-warning: 251 191 36; /* #FBBF24 — amber-400 */
+    --color-info: 96 165 250; /* #60A5FA — blue-400 */
+    --color-emerald-status: 52 211 153; /* #34D399 */
+
+    /* ---- Panel de marca (login) ---- */
+    --color-brand-panel-from: 5 28 60;
+    --color-brand-panel-via: 10 42 82;
+    --color-brand-panel-to: 6 50 74;
+
+    /* ---- Neutros de sombra / brillo ---- */
+    --color-shadow: 0 0 0;
+    --color-highlight: 255 255 255;
+  }
+
+  /* Fondo y texto globales siempre desde tokens. */
+  body {
+    background-color: rgb(var(--color-bg-main));
+    color: rgb(var(--color-text-main));
+    /* Ninguna pantalla debe provocar scroll horizontal de página. */
+    overflow-x: hidden;
+  }
+}
+
+/* ========================================
+   TEMA OSCURO — AJUSTES GLOBALES
+   ======================================== */
+
+.dark-theme {
+  background-color: rgb(var(--color-bg-main));
+  color: rgb(var(--color-text-main));
+}
+
+/* ----- Inputs ----- */
+.dark-theme input,
+.dark-theme textarea,
+.dark-theme select {
+  background-color: rgb(var(--color-surface-muted)) !important;
+  border-color: rgb(var(--color-border)) !important;
+  color: rgb(var(--color-text-main)) !important;
+}
+
+.dark-theme input::placeholder,
+.dark-theme textarea::placeholder {
+  color: rgb(var(--color-text-muted)) !important;
+}
+
+.dark-theme input:focus,
+.dark-theme textarea:focus,
+.dark-theme select:focus {
+  border-color: rgb(var(--color-primary)) !important;
+  box-shadow: 0 0 0 1px rgb(var(--color-primary) / 0.35);
+}
+
+/* ----- Tablas ----- */
+.dark-theme table {
+  background-color: rgb(var(--color-bg-surface));
+}
+
+.dark-theme thead {
+  background-color: rgb(var(--color-surface-muted));
+}
+
+.dark-theme th {
+  color: rgb(var(--color-text-main));
+}
+
+.dark-theme td {
+  color: rgb(var(--color-text-secondary));
+  border-bottom-color: rgb(var(--color-border));
+}
+
+.dark-theme tbody tr:hover {
+  background-color: rgb(var(--color-surface-muted));
+}
+
+/* ----- Scrollbar ----- */
+.dark-theme ::-webkit-scrollbar-track {
+  background: rgb(var(--color-bg-main));
+}
+
+.dark-theme ::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-border-strong));
+  border-radius: 4px;
+}
+
+.dark-theme ::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-text-muted));
+}
+
+/* ----- Tonos 600/700 usados en plantillas: sobre oscuro se elevan a 400 ----- */
+.dark-theme [class~="text-red-600"] {
+  color: theme('colors.red.400');
+}
+
+.dark-theme [class~="text-emerald-600"],
+.dark-theme [class~="text-emerald-700"] {
+  color: theme('colors.emerald.400');
+}
+
+.dark-theme [class~="text-green-600"] {
+  color: theme('colors.green.400');
+}
+
+.dark-theme [class~="text-amber-600"],
+.dark-theme [class~="text-amber-700"] {
+  color: theme('colors.amber.400');
+}
+
+/* =========================================================
+   CLASES BASE GLOBALES (elementos base del sistema de diseño)
+   Se usan en los templates como componentes; evitan repetir
+   largas cadenas de utilidades en cada markup.
+   ========================================================= */
+@layer components {
+  /* ---- Botón base ---- */
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply border border-transparent bg-gradient-to-br from-brand-600 via-brand-500 to-brand-800 text-white shadow-[0_1px_2px_rgb(0_0_0_/_0.35)] hover:brightness-105;
+  }
+
+  .btn-danger {
+    @apply border border-transparent bg-gradient-to-br from-red-600 via-red-500 to-red-700 text-white hover:brightness-110;
+  }
+
+  .btn-ghost {
+    @apply border border-border bg-surface-darker/55 text-text-main/85 hover:border-slate-500 hover:bg-text-main/10 hover:text-text-main;
+  }
+
+  /* Botón de icono compacto (acciones de fila/tabla) */
+  /* Mobile: 40px visibles + pseudo-elemento que amplía el área táctil a 44px. */
+  .btn-icon {
+    @apply relative inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all disabled:cursor-not-allowed disabled:opacity-30;
+  }
+
+  .btn-icon::after {
+    content: "";
+    position: absolute;
+    inset: -2px; /* 40px + 4px = 44px de área táctil (Apple HIG / WCAG 2.5.8) */
+    border-radius: inherit;
+  }
+
+  /* Icono de tarjeta de estadística */
+  .stat-icon {
+    @apply flex h-9 w-9 items-center justify-center rounded-xl border;
+  }
+
+  /* ---- Inputs base ---- */
+  .input {
+    @apply w-full rounded-xl border border-border bg-surface-darker/65 px-4 py-2.5 text-sm text-text-main/85 placeholder:text-text-main/40 transition-all focus:border-cyan-500/40 focus:outline-none focus:ring-2 focus:ring-cyan-500/40;
+  }
+
+  .input--sm {
+    @apply px-3 py-2 text-xs;
+  }
+
+  .input--lg {
+    @apply px-4 py-3;
+  }
+
+  .input--xs {
+    @apply rounded-lg px-2 py-1.5;
+  }
+
+  /* ---- Tarjeta base ----
+     Móvil: sombra discreta (shadow-sm). Escritorio (>= md): la sombra
+     original (shadow-card) para no alterar el diseño de escritorio. */
+  .card {
+    @apply rounded-2xl border border-border bg-card shadow-sm md:shadow-card;
+  }
+
+  /* ---- Tarjeta de fila: patrón "tabla → tarjetas" en móvil ----
+     Cada fila de una tabla de escritorio se dibuja como una tarjeta
+     independiente en móvil (`md:hidden`). */
+  .row-card {
+    @apply rounded-xl border border-border bg-bg-surface p-3 shadow-sm;
+  }
+
+  /* Título principal de la tarjeta (nº de orden, ticket, …). */
+  .row-card__title {
+    @apply text-sm font-semibold text-text-main;
+  }
+
+  /* Texto secundario de la tarjeta (cliente, equipo, concepto…). */
+  .row-card__meta {
+    @apply text-xs text-text-main/60;
+  }
+
+  /* ---- Piezas compactas de datos y navegación de tablas ---- */
+  .kpi-compact {
+    @apply flex min-h-[4.5rem] flex-col justify-center gap-1 rounded-xl border border-border bg-bg-surface px-3 py-2;
+  }
+  .kpi-compact > :first-child {
+    @apply text-xs font-medium uppercase tracking-wide text-text-main/60;
+  }
+
+  .kpi-compact > :last-child {
+    @apply text-xl font-bold leading-none text-text-main;
+  }
+
+  .badge-status {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium leading-none;
+  }
+
+  .badge-status::before {
+    content: "";
+    @apply h-1.5 w-1.5 flex-shrink-0 rounded-full;
+  }
+
+  .badge-info {
+    @apply border-blue-400/30 bg-blue-500/10 text-blue-300;
+  }
+
+  .badge-info::before {
+    @apply bg-blue-400;
+  }
+
+  .badge-warning {
+    @apply border-amber-400/30 bg-amber-500/10 text-amber-300;
+  }
+
+  .badge-warning::before {
+    @apply bg-amber-400;
+  }
+
+  .badge-success {
+    @apply border-emerald-400/30 bg-emerald-500/10 text-emerald-300;
+  }
+
+  .badge-success::before {
+    @apply bg-emerald-400;
+  }
+
+  .badge-danger {
+    @apply border-red-400/30 bg-red-500/10 text-red-300;
+  }
+
+  .badge-danger::before {
+    @apply bg-red-400;
+  }
+
+  .badge-neutral {
+    @apply border-slate-400/30 bg-slate-500/10 text-slate-300;
+  }
+
+  .badge-neutral::before {
+    @apply bg-slate-400;
+  }
+
+  .table-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow: auto;
+  }
+
+  .table-wrap th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    @apply bg-bg-surface;
+  }
+
+  .table-compact {
+    @apply w-full text-sm;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table-compact th,
+  .table-compact td {
+    @apply border-b border-border px-3 py-2.5 text-sm;
+  }
+
+  .table-compact th {
+    @apply text-xs font-semibold uppercase tracking-wide text-text-main/60;
+  }
+
+  .table-compact td {
+    @apply text-text-main/85;
+  }
+
+  .toolbar {
+    @apply flex items-center gap-3;
+  }
+}
+
+@media (max-width: 639px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+
+  /* Las acciones del encabezado (app-page-header) fluyen en una sola línea
+     con wrap; el texto del encabezado ya se apila en móvil (flex-col). */
+  app-page-header > section > div:last-child {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+/* =========================================================
+   MOBILE TOUCH TARGETS — área táctil mínima 44×44
+   (Apple HIG / WCAG 2.5.8). Solo dispositivos táctiles.
+   ========================================================= */
+@media (hover: none) and (pointer: coarse) {
+  button,
+  a,
+  select,
+  [role="button"],
+  label.btn,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea {
+    min-height: 44px;
+  }
+
+  .btn-icon,
+  .icon-btn,
+  .icon-btn--menu,
+  .sidebar__close {
+    min-width: 44px;
+  }
+}

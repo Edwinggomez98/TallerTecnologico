@@ -1,0 +1,541 @@
+<div class="mx-auto flex min-h-full w-full max-w-content flex-col gap-3">
+  <!-- ===== Encabezado ===== -->
+  <app-page-header
+    eyebrow="Módulo"
+    title="Ventas"
+    description="Registro y seguimiento de las ventas de productos."
+  >
+    <div headerActions class="flex items-center gap-3">
+      @if (!cargando) {
+        @if (hayCajaAbierta) {
+          <span class="badge-status badge-success">
+            CAJA ABIERTA
+          </span>
+          <button type="button" (click)="abrirVenta()" class="btn btn-primary px-4 py-2.5">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16v12H4z" />
+              <path d="M8 7V5a4 4 0 0 1 8 0v2" />
+              <path d="M9 12h6" />
+            </svg>
+            Nueva Venta
+          </button>
+        } @else {
+          <span class="badge-status badge-danger">
+            CAJA CERRADA
+          </span>
+        }
+      }
+    </div>
+  </app-page-header>
+
+  <!-- ===== Sin caja abierta ===== -->
+  @if (!hayCajaAbierta && !cargando) {
+    <section class="card flex items-center gap-2 border-red-500/25 bg-red-500/5 px-3 py-2 text-sm text-text-main/75">
+      <span class="h-2 w-2 shrink-0 rounded-full bg-red-400" aria-hidden="true"></span>
+      <p class="min-w-0 truncate text-xs" title="Caja cerrada: abre el módulo Caja para registrar ventas; el historial permanece disponible.">
+        <strong class="font-semibold text-red-400">No hay una caja abierta.</strong>
+        Abre el módulo Caja para registrar ventas; el historial permanece disponible.
+      </p>
+    </section>
+  }
+
+  <!-- ===== Carga ===== -->
+  @if (cargando) {
+    <section class="card flex flex-col items-center gap-3 p-10 text-center" aria-live="polite">
+      <span class="h-8 w-8 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      <p class="text-sm font-medium text-text-main/60">Cargando ventas...</p>
+    </section>
+  }
+
+  @if (!cargando) {
+    <!-- KPIs -->
+    <app-stat-grid [smCols]="3" [lgCols]="3">
+      <div class="kpi-compact">
+        <p>Ventas</p>
+        <p>{{ ventasFiltradas.length }}</p>
+      </div>
+      <div class="kpi-compact">
+        <p>Total facturado</p>
+        <p class="text-emerald-300">{{ totalFiltrado | number: '1.2-2' }}</p>
+      </div>
+      <div class="kpi-compact">
+        <p>Productos vendidos</p>
+        <p>{{ productosVendidos }}</p>
+      </div>
+    </app-stat-grid>
+
+    <!-- ===== Filtros + exportar PDF ===== -->
+    <section class="card p-3">
+      <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center sm:gap-3">
+        <div class="flex min-w-0 flex-col gap-1 sm:min-w-36">
+          <label class="text-xs font-medium text-text-main/60">Desde</label>
+          <input type="date" [(ngModel)]="filtroDesde" class="input input--sm min-h-11 w-full sm:min-h-0" />
+        </div>
+        <div class="flex min-w-0 flex-col gap-1 sm:min-w-36">
+          <label class="text-xs font-medium text-text-main/60">Hasta</label>
+          <input type="date" [(ngModel)]="filtroHasta" class="input input--sm min-h-11 w-full sm:min-h-0" />
+        </div>
+        <div class="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1 sm:min-w-40">
+          <label class="text-xs font-medium text-text-main/60">Método de pago</label>
+          <select [(ngModel)]="filtroMetodo" class="input input--sm min-h-11 w-full sm:min-h-0">
+            <option value="">Todos</option>
+            @for (mp of METODOS_PAGO; track mp) {
+              <option [value]="mp">{{ metodoLabel(mp) }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-span-2 flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1">
+          <button type="button" (click)="aplicarFiltros()" class="btn btn-primary min-h-11 flex-1 px-3 py-2 sm:min-h-0 sm:flex-none">
+            Aplicar
+          </button>
+          <button type="button" (click)="limpiarFiltros()" class="btn btn-ghost min-h-11 flex-1 px-3 py-2 sm:min-h-0 sm:flex-none">
+            Limpiar
+          </button>
+          <button
+            type="button"
+            (click)="descargarHistorial()"
+            [disabled]="ventasFiltradas.length === 0"
+            class="btn min-h-11 w-full whitespace-nowrap border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-emerald-300 hover:bg-emerald-500/20 sm:min-h-0 sm:w-auto"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Descargar PDF
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Tabla de ventas ===== -->
+    <section class="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+        <h2 class="text-base font-bold text-text-main">Ventas registradas</h2>
+        <p class="text-sm text-text-main/60">{{ ventasFiltradas.length }} venta(s)</p>
+      </div>
+
+      <!-- ============ MÓVIL: cada venta como tarjeta ============ -->
+      <div class="flex-1 space-y-2 overflow-y-auto p-3 md:hidden">
+        @for (v of ventasFiltradas; track v.id) {
+          <article class="row-card">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 overflow-hidden">
+                <p
+                  class="row-card__title whitespace-nowrap font-mono text-cyan-accent"
+                  [title]="v.numeroTicket"
+                >
+                  {{ v.numeroTicket }}
+                </p>
+                <p class="row-card__meta mt-0.5 whitespace-nowrap">
+                  {{ formatFecha(v.createdAt) }}
+                </p>
+                <p class="mt-0.5 flex items-center gap-1 text-xs text-text-main/50">
+                  ID
+                  <app-entity-id [id]="v.id" [clickable]="true" (idClick)="abrirDetalle(v)" />
+                </p>
+              </div>
+              <p class="shrink-0 whitespace-nowrap text-base font-bold text-emerald-600">
+                {{ v.moneda }} {{ v.total | number: '1.2-2' }}
+              </p>
+            </div>
+
+            <div class="mt-2.5 border-t border-border pt-2.5">
+              <p class="row-card__title truncate" [title]="lineaCliente(v)">
+                {{ lineaCliente(v) }}
+              </p>
+              @if (v.clienteCedula || v.clienteTelefono) {
+                <p class="row-card__meta truncate">
+                  @if (v.clienteCedula) { C.I. {{ v.clienteCedula }} }
+                  @if (v.clienteTelefono) { · {{ v.clienteTelefono }} }
+                </p>
+              }
+            </div>
+
+            <p class="mt-2 line-clamp-2 text-sm text-text-main/75" [title]="lineasVenta(v)">
+              {{ lineasVenta(v) }}
+            </p>
+
+            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2.5">
+              <div class="min-w-0">
+                <span class="badge-status badge-neutral">{{ metodoLabel(v.metodoPago) }}</span>
+                <p class="row-card__meta mt-1 truncate">
+                  {{ v.usuario?.nombreCompleto || v.usuario?.username || '-' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="descargarFactura(v)"
+                class="btn-icon h-11 w-11 shrink-0 border-cyan-500/25 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+                [attr.aria-label]="'Descargar factura ' + v.numeroTicket"
+                title="Descargar factura PDF"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <app-empty-state
+            icon="inbox"
+            title="No hay ventas registradas"
+            hint="Ajusta los filtros o registra una nueva venta."
+          />
+        }
+      </div>
+
+      <!-- ============ ESCRITORIO: tabla original ============ -->
+      <div class="table-wrap hidden md:block">
+        <table class="table-compact min-w-table text-left">
+          <thead class="bg-surface-dark">
+            <tr class="text-xs uppercase tracking-wider text-text-main/60">
+              <th>Ticket</th>
+              <th>Fecha/Hora</th>
+              <th>Cliente</th>
+              <th>Productos</th>
+              <th>Método</th>
+              <th class="text-right">Total</th>
+              <th>Cajero</th>
+              <th class="pr-8 text-right">Factura</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (v of ventasFiltradas; track v.id) {
+              <tr class="transition-colors hover:bg-bg-main/40">
+                <td>
+                  <div class="font-mono font-semibold text-cyan-accent">{{ v.numeroTicket }}</div>
+                  <app-entity-id [id]="v.id" [clickable]="true" (idClick)="abrirDetalle(v)" />
+                </td>
+                <td class="whitespace-nowrap text-text-main/75">{{ formatFecha(v.createdAt) }}</td>
+                <td>
+                  <div class="text-sm font-medium text-text-main/85">{{ lineaCliente(v) }}</div>
+                  @if (v.clienteCedula || v.clienteTelefono) {
+                    <div class="text-xs text-text-main/40">
+                      @if (v.clienteCedula) { C.I. {{ v.clienteCedula }} }
+                      @if (v.clienteTelefono) { · {{ v.clienteTelefono }} }
+                    </div>
+                  }
+                </td>
+                <td class="max-w-cell-sm truncate text-text-main/60" [title]="lineasVenta(v)">{{ lineasVenta(v) }}</td>
+                <td>
+                  <span class="badge-status badge-neutral">
+                    {{ metodoLabel(v.metodoPago) }}
+                  </span>
+                </td>
+                <td class="text-right font-bold text-emerald-300">
+                  {{ v.moneda }} {{ v.total | number: '1.2-2' }}
+                </td>
+                <td class="text-text-main/60">{{ v.usuario?.nombreCompleto || v.usuario?.username || '-' }}</td>
+                <td class="pr-8 text-right">
+                  <button
+                    type="button"
+                    (click)="descargarFactura(v)"
+                    class="btn-icon border-cyan-500/25 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+                    aria-label="Descargar factura"
+                    title="Descargar factura PDF"
+                  >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                  </button>
+                </td>
+            } @empty {
+              <tr>
+                <td colspan="8" class="p-0">
+                  <app-empty-state
+                    icon="inbox"
+                    title="No hay ventas registradas"
+                    hint="Ajusta los filtros o registra una nueva venta."
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>
+
+<!-- ==================== MODAL: NUEVA VENTA ==================== -->
+@if (ventaModalOpen) {
+  <app-modal
+    title="Nueva Venta"
+    ariaLabel="Registrar nueva venta"
+    size="xl"
+    (closed)="cerrarVenta()"
+  >
+    <form [formGroup]="ventaForm" (ngSubmit)="guardarVenta()" class="flex flex-col gap-4">
+      <!-- Datos del cliente (opcionales) -->
+      <fieldset class="flex flex-col gap-3 rounded-xl border border-border bg-surface-darker/30 p-4">
+        <legend class="px-1 text-xs font-bold tracking-wider text-text-main/60 uppercase">Datos del cliente (opcional)</legend>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-text-main/60">Nombre</label>
+            <input type="text" formControlName="clienteNombre" maxlength="100" placeholder="Nombre o razón social" class="input input--sm text-sm" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-text-main/60">Cédula</label>
+            <input type="text" formControlName="clienteCedula" maxlength="30" placeholder="V-12345678" class="input input--sm text-sm" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-medium text-text-main/60">Teléfono</label>
+            <input type="text" formControlName="clienteTelefono" maxlength="30" placeholder="+58 412..." class="input input--sm text-sm" />
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Productos -->
+      <fieldset class="flex flex-col gap-3 rounded-xl border border-border bg-surface-darker/30 p-4">
+        <legend class="px-1 text-xs font-bold tracking-wider text-text-main/60 uppercase">Productos *</legend>
+        <div class="flex items-center justify-between">
+          <button
+            type="button"
+            (click)="agregarLinea()"
+            class="btn border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-300 hover:bg-cyan-500/20"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Agregar producto
+          </button>
+        </div>
+
+        <div formArrayName="lineas" class="flex flex-col gap-3">
+          @for (linea of lineas.controls; track $index; let i = $index) {
+            <div class="grid grid-cols-2 items-end gap-2 sm:grid-cols-venta-linea" [formGroupName]="i">
+              <div class="order-1 col-span-2 flex flex-col gap-1 sm:order-none sm:col-span-1">
+                <label class="text-xs font-medium text-text-main/60">Producto</label>
+                <select formControlName="productoId" class="input input--sm min-h-11 w-full text-sm sm:min-h-0">
+                  <option value="" disabled>Selecciona...</option>
+                  @for (p of productos; track p.id) {
+                    <option [value]="p.id">{{ p.nombre }} ({{ p.stockActual }} disp.)</option>
+                  }
+                </select>
+              </div>
+              <div class="order-2 flex flex-col gap-1 sm:order-none">
+                <label class="text-xs font-medium text-text-main/60">Cant.</label>
+                <input type="number" formControlName="cantidad" min="1" [max]="maxCantidad(i)" class="input input--sm min-h-11 w-full text-sm sm:min-h-0" />
+              </div>
+              <div class="order-3 flex flex-col gap-1 sm:order-none">
+                <label class="text-xs font-medium text-text-main/60">Precio</label>
+                <input type="number" formControlName="precioUnitario" min="0" step="0.01" class="input input--sm min-h-11 w-full text-sm sm:min-h-0" />
+              </div>
+              <button
+                type="button"
+                (click)="quitarLinea(i)"
+                [disabled]="lineas.length === 1"
+                class="btn-icon order-5 col-start-2 h-11 w-11 border-red-500/25 bg-red-500/10 text-red-300 hover:bg-red-500/20 sm:order-none sm:col-start-auto"
+                aria-label="Quitar producto"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
+              <p class="order-4 col-span-2 -mt-2 text-right text-xs text-text-main/50 sm:order-none sm:col-span-3">
+                @if (stockDeLinea(i) > 0) {
+                  Disponible: {{ stockDeLinea(i) }} · Subtotal: {{ subtotalLinea(i) | number: '1.2-2' }}
+                }
+              </p>
+            </div>
+          }
+        </div>
+      </fieldset>
+
+      <!-- Método de pago, moneda, descuento -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-text-main/60">Moneda *</label>
+          <select formControlName="moneda" class="input">
+            @for (m of MONEDAS; track m) {
+              <option [value]="m">{{ m }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-text-main/60">Método de Pago *</label>
+          <select formControlName="metodoPago" class="input">
+            @for (mp of METODOS_PAGO; track mp) {
+              <option [value]="mp">{{ metodoLabel(mp) }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-medium text-text-main/60">Descuento</label>
+          <input type="number" formControlName="descuento" min="0" step="0.01" class="input" />
+        </div>
+      </div>
+
+      <!-- Resumen -->
+      <div class="flex flex-col gap-1.5 rounded-xl border border-border bg-bg-main p-4 text-sm">
+        <div class="flex justify-between gap-2 text-text-main/60">
+          <span>Subtotal</span>
+          <span class="whitespace-nowrap">{{ ventaForm.get('moneda')?.value }} {{ subtotalVenta | number: '1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between gap-2 text-text-main/60">
+          <span>Descuento</span>
+          <span class="whitespace-nowrap">-{{ ventaForm.get('moneda')?.value }} {{ descuentoValor | number: '1.2-2' }}</span>
+        </div>
+        <div class="flex justify-between gap-2 border-t border-border pt-1.5 text-base font-bold text-text-main">
+          <span>Total</span>
+          <span class="whitespace-nowrap text-emerald-600">{{ ventaForm.get('moneda')?.value }} {{ totalVenta | number: '1.2-2' }}</span>
+        </div>
+      </div>
+
+      <!-- Barra de acción fija en móvil: el total y el botón de cobro están
+           siempre alcanzables sin(scrollear hasta el final del formulario). -->
+      <div class="sticky bottom-0 z-10 -mx-4 -mb-4 mt-2 flex flex-col-reverse gap-2 border-t border-border bg-bg-surface px-4 py-3 md:static md:mx-0 md:mb-0 md:mt-1 md:flex-row md:justify-end md:gap-3 md:bg-transparent md:px-0 md:pb-0 md:pt-3">
+        <button type="button" (click)="cerrarVenta()" class="btn btn-ghost min-h-11 w-full px-4 py-2.5 md:min-h-0 md:w-auto">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="guardando" class="btn btn-primary min-h-11 w-full px-5 py-2.5 md:min-h-0 md:w-auto">
+          @if (guardando) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+            Guardando...
+          } @else {
+            Registrar Venta
+          }
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}
+
+<!-- ==================== MODAL: DETALLE DE VENTA ==================== -->
+@if (ventaDetalle || ventaDetalleCargando) {
+  <app-modal
+    title="Detalle de la venta"
+    subtitle="Registro de venta (solo lectura)"
+    ariaLabel="Detalle de la venta"
+    size="lg"
+    (closed)="cerrarDetalle()"
+  >
+    @if (ventaDetalleCargando) {
+      <div class="flex justify-center py-8">
+        <span class="h-7 w-7 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-accent" aria-hidden="true"></span>
+      </div>
+    } @else if (ventaDetalle) {
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-darker/40 px-4 py-3">
+          <div>
+            <p class="font-mono text-lg font-bold text-cyan-accent">{{ ventaDetalle.numeroTicket }}</p>
+            <div class="mt-0.5 flex items-center gap-1 text-xs text-text-main/50">
+              ID
+              <app-entity-id [id]="ventaDetalle.id" />
+            </div>
+          </div>
+          <p class="text-2xl font-extrabold text-emerald-300">
+            {{ ventaDetalle.moneda }} {{ ventaDetalle.total | number: '1.2-2' }}
+          </p>
+        </div>
+
+        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Cliente</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ lineaCliente(ventaDetalle) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Fecha</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ formatFecha(ventaDetalle.createdAt) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Método de pago</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">{{ metodoLabel(ventaDetalle.metodoPago) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Cajero</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">
+              {{ ventaDetalle.usuario?.nombreCompleto || ventaDetalle.usuario?.username || '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Sesión de caja</dt>
+            <dd class="mt-0.5">
+              <app-entity-id
+                [id]="ventaDetalle.sesionCajaId"
+                [routerLink]="'/caja'"
+                [queryParams]="{ tab: 'consulta', sesion: ventaDetalle.sesionCajaId }"
+              />
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-wider text-text-main/50">Cédula / Teléfono</dt>
+            <dd class="mt-0.5 text-sm text-text-main/85">
+              {{ ventaDetalle.clienteCedula || '—' }} · {{ ventaDetalle.clienteTelefono || '—' }}
+            </dd>
+          </div>
+        </dl>
+
+        <div>
+          <p class="mb-1 text-xs uppercase tracking-wider text-text-main/50">Productos</p>
+          <ul class="divide-y divide-border rounded-xl border border-border">
+            @for (d of ventaDetalle.detalles; track d.id) {
+              <li class="flex items-start justify-between gap-3 px-3 py-2 text-sm">
+                <div class="min-w-0">
+                  <p class="truncate font-medium text-text-main/85">{{ d.producto?.nombre || 'Producto' }}</p>
+                  <p class="text-xs text-text-main/50">
+                    {{ d.cantidad }} × {{ ventaDetalle.moneda }} {{ d.precioUnitario | number: '1.2-2' }}
+                  </p>
+                </div>
+                <p class="whitespace-nowrap font-semibold text-text-main/85">
+                  {{ ventaDetalle.moneda }} {{ d.subtotal | number: '1.2-2' }}
+                </p>
+              </li>
+            } @empty {
+              <li class="px-3 py-2 text-sm text-text-main/50">Sin líneas registradas.</li>
+            }
+          </ul>
+        </div>
+
+        <div class="flex flex-col gap-1 rounded-xl border border-border bg-bg-main p-3 text-sm">
+          <div class="flex justify-between text-text-main/60">
+            <span>Subtotal</span>
+            <span>{{ ventaDetalle.moneda }} {{ ventaDetalle.subtotal | number: '1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between text-text-main/60">
+            <span>Descuento</span>
+            <span>-{{ ventaDetalle.moneda }} {{ ventaDetalle.descuento | number: '1.2-2' }}</span>
+          </div>
+          <div class="flex justify-between border-t border-border pt-1 font-bold text-text-main">
+            <span>Total</span>
+            <span class="text-emerald-300">{{ ventaDetalle.moneda }} {{ ventaDetalle.total | number: '1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div>
+          <p class="mb-1 text-xs uppercase tracking-wider text-text-main/50">Cobro en caja</p>
+          @if (movimientosCobro.length) {
+            <ul class="divide-y divide-border rounded-xl border border-border">
+              @for (mov of movimientosCobro; track mov.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <div>
+                    <p class="font-semibold text-emerald-300">
+                      +{{ mov.monto | number: '1.2-2' }} {{ mov.moneda }}
+                    </p>
+                    <p class="text-xs text-text-main/55">
+                      {{ mov.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ metodoLabel(mov.metodoPago) }}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <app-entity-id [id]="mov.id" />
+                    <a
+                      routerLink="/caja"
+                      [queryParams]="{ tab: 'caja', movimiento: mov.id }"
+                      (click)="cerrarDetalle()"
+                      class="text-xs font-semibold text-cyan-accent hover:underline"
+                    >Ver en caja</a>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="rounded-xl border border-dashed border-border px-3 py-2 text-sm text-text-main/50">
+              No se encontró el movimiento de cobro en caja.
+            </p>
+          }
+        </div>
+      </div>
+    }
+  </app-modal>
+}

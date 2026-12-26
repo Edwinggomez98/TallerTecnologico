@@ -1,0 +1,367 @@
+<div class="mx-auto flex min-h-full w-full max-w-page flex-col gap-4">
+  <!-- ===== Encabezado ===== -->
+  <app-page-header eyebrow="Resumen operativo" title="Dashboard">
+    <button
+      headerActions
+      type="button"
+      (click)="loadDashboard()"
+      [disabled]="loading"
+      class="btn btn-ghost px-4 py-2.5"
+    >
+      <svg *ngIf="loading" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+      </svg>
+      <svg *ngIf="!loading" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M23 4v6M1 20v-6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+      </svg>
+      Actualizar
+    </button>
+  </app-page-header>
+
+  <!-- ===== Carga / error ===== -->
+  @if (loading) {
+    <section class="flex h-64 items-center justify-center" aria-live="polite">
+      <div class="flex flex-col items-center gap-4 text-text-main/60">
+        <svg class="h-8 w-8 animate-spin text-cyan-accent" viewBox="0 0 24 24" aria-hidden="true">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+        </svg>
+        <span>Cargando dashboard...</span>
+      </div>
+    </section>
+  }
+
+  @if (error) {
+    <div
+      class="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-center text-red-400"
+      role="alert"
+    >
+      {{ error }}
+    </div>
+  }
+
+  <!-- ===== Contenido ===== -->
+  @if (!loading && !error && summary) {
+    <!-- KPIs -->
+    <app-stat-grid>
+      <article class="kpi-compact">
+        <p class="text-text-main/60">
+          Equipos pendientes
+        </p>
+        <p>
+          {{ summary.totalEquiposPendientes }}
+        </p>
+      </article>
+
+      <article class="kpi-compact">
+        <p class="text-yellow-400">
+          En reparación
+        </p>
+        <p>
+          {{ summary.totalEnReparacion }}
+        </p>
+      </article>
+
+      <article class="kpi-compact">
+        <p class="text-green-400">
+          Listos para entrega
+        </p>
+        <p>
+          {{ summary.totalListosEntrega }}
+        </p>
+      </article>
+
+      <article class="kpi-compact">
+        <p class="text-cyan-accent">
+          Saldo en caja (USD)
+        </p>
+        <p
+          class="text-text-main"
+          [ngClass]="saldoTotalUsd >= 0 ? 'text-green-400' : 'text-red-400'"
+        >
+          {{ formatCurrency(saldoTotalUsd) }}
+        </p>
+      </article>
+    </app-stat-grid>
+
+    <!-- Grid principal: caja + equipos -->
+    <section class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <!-- Panel de caja -->
+      <article class="card flex min-h-0 flex-col overflow-hidden">
+        <header class="shrink-0 border-b border-border bg-bg-main/60 p-4">
+          <h2 class="flex items-center gap-2 font-bold text-text-main">
+            <span
+              class="h-2 w-2 rounded-full"
+              [ngClass]="summary.resumenCaja.sesionActiva ? 'bg-green-400' : 'bg-red-400'"
+            ></span>
+            Caja {{ summary.resumenCaja.sesionActiva ? 'Abierta' : 'Cerrada' }}
+          </h2>
+        </header>
+
+        <div class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="text-xs text-text-main/75">Apertura</p>
+              <p class="font-mono font-semibold text-text-main">
+                {{ formatCurrency(saldoTotalUsd) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-text-main/75">Egresos de caja (USD)</p>
+              <p class="font-mono font-semibold text-red-400">
+                {{ formatCurrency(summary.resumenCaja.egresosHoy) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-text-main/75">Ganancia del negocio (USD)</p>
+              <p class="font-mono font-semibold text-emerald-300">
+                {{ formatCurrency(summary.resumenCaja.gananciaNetaNegocioUSD) }}
+              </p>
+            </div>
+            <div>
+              <p class="text-xs text-text-main/75">Transacciones</p>
+              <p class="font-mono font-semibold text-text-main">
+                {{ summary.resumenCaja.numeroTransacciones }}
+              </p>
+            </div>
+          </div>
+
+          @if (summary.resumenCaja.salidasPropietarioUSD > 0) {
+            <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-amber-200" role="status">
+              <p class="text-sm font-semibold">{{ summary.resumenCaja.avisoSalidasPropietario }}</p>
+              <p class="mt-1 text-xs text-text-main/70">
+                Distribución de utilidad: no reduce la ganancia del negocio; se descuenta del efectivo disponible.
+              </p>
+            </div>
+          }
+          <p class="text-xs text-text-main/50">
+            Tasas por USD:
+            USD {{ summary.resumenCaja.tasasPorUSD.USD | number: '1.2-2' }} ·
+            USDT {{ summary.resumenCaja.tasasPorUSD.USDT | number: '1.2-2' }} ·
+            Bs {{ summary.resumenCaja.tasasPorUSD.Bs | number: '1.2-2' }} ·
+            COP {{ summary.resumenCaja.tasasPorUSD.COP | number: '1.2-2' }}
+          </p>
+
+          <!-- Saldo por moneda (se mantiene al cerrar caja) -->
+          <div class="border-t border-border pt-2">
+            <p class="mb-2 text-xs text-text-main/75">
+              {{ summary.resumenCaja.sesionActiva
+                ? 'Saldo actual por moneda'
+                : 'Último saldo por moneda (caja cerrada)' }}
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              @for (moneda of monedas; track moneda) {
+                <div class="rounded-lg border border-border/60 bg-bg-main/40 px-3 py-2">
+                  <p class="text-xs uppercase tracking-wider text-text-main/75">
+                    {{ moneda }}
+                  </p>
+                  <p class="font-mono font-semibold text-text-main">
+                    {{ formatNumber(saldoMoneda(moneda)) }}
+                  </p>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Diferencia -->
+          @if (summary.resumenCaja.diferencia !== null) {
+            <div class="border-t border-border pt-2">
+              <p
+                class="text-xs"
+                [ngClass]="summary.resumenCaja.diferencia! >= 0 ? 'text-green-400' : 'text-red-400'"
+              >
+                Diferencia: {{ formatCurrency(summary.resumenCaja.diferencia!) }}
+              </p>
+            </div>
+          }
+
+          <!-- Última transacción -->
+          @if (summary.resumenCaja.ultimaTransaccion) {
+            <div class="rounded-lg border-t border-border bg-bg-main/40 p-3 pt-2">
+              <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-semibold text-text-main/85">Última transacción</p>
+                <app-entity-id [id]="summary.resumenCaja.ultimaTransaccion.id" />
+              </div>
+              <p class="font-medium text-text-main">
+                {{ summary.resumenCaja.ultimaTransaccion.concepto }}
+              </p>
+              <p
+                class="text-sm font-mono font-semibold text-text-main"
+                [ngClass]="summary.resumenCaja.ultimaTransaccion.tipo.startsWith('INGRESO') ? 'text-green-300' : 'text-red-300'"
+              >
+                {{ formatMoneda(
+                  summary.resumenCaja.ultimaTransaccion.monto,
+                  summary.resumenCaja.ultimaTransaccion.moneda
+                ) }}
+                · {{ formatDate(summary.resumenCaja.ultimaTransaccion.createdAt) }}
+              </p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <a
+                  routerLink="/caja"
+                  [queryParams]="{ tab: 'caja', movimiento: summary.resumenCaja.ultimaTransaccion.id }"
+                  class="font-semibold text-cyan-accent hover:underline"
+                >Ver movimiento en caja</a>
+                @if (destinoUltimaTransaccion; as destino) {
+                  <a
+                    [routerLink]="destino.routerLink"
+                    [queryParams]="destino.queryParams"
+                    class="font-semibold text-cyan-accent hover:underline"
+                  >Ver {{ destino.label }} →</a>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </article>
+
+      <!-- Equipos pendientes -->
+      <article class="card flex min-h-0 flex-col overflow-hidden">
+        <header class="shrink-0 border-b border-border bg-bg-main/60 p-3">
+          <h2 class="font-bold text-text-main">
+            Equipos pendientes ({{ summary.equiposPendientes.length }})
+          </h2>
+        </header>
+
+        <!-- ============ MÓVIL: cada equipo como tarjeta ============ -->
+        <div class="flex-1 space-y-2 overflow-y-auto p-3 md:hidden">
+          @for (eq of summary.equiposPendientes; track eq.id) {
+            <article class="row-card">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 overflow-hidden">
+                  <a
+                    class="row-card__title block whitespace-nowrap font-mono text-cyan-accent hover:underline"
+                    [routerLink]="['/servicios']"
+                    [queryParams]="{ orden: eq.id }"
+                    [title]="eq.numeroOrden"
+                  >
+                    {{ eq.numeroOrden }}
+                  </a>
+                  <p class="row-card__meta mt-0.5">
+                    {{ formatDate(eq.createdAt) }}
+                  </p>
+                  <p class="mt-0.5 flex items-center gap-1 text-xs text-text-main/50">
+                    ID
+                    <app-entity-id [id]="eq.id" />
+                  </p>
+                </div>
+                <span
+                  class="badge-status shrink-0"
+                  [class]="getEstadoClass(eq.estado)"
+                  [ngClass]="{
+                    'badge-info': eq.estado === 'RECIBIDO',
+                    'badge-warning': eq.estado === 'EN_REVISION',
+                    'badge-danger': eq.estado === 'ESPERANDO_REPUESTO' || eq.estado === 'CANCELADO',
+                    'badge-success': eq.estado === 'REPARADO',
+                    'badge-neutral': eq.estado === 'ENTREGADO'
+                  }"
+                >{{ eq.estado }}</span>
+              </div>
+
+              <div class="mt-2.5 border-t border-border pt-2.5">
+                <p class="row-card__title truncate" [title]="eq.clienteNombre">
+                  {{ eq.clienteNombre }}
+                </p>
+                <p class="row-card__meta truncate" [title]="eq.clienteTelefono">
+                  {{ eq.clienteTelefono }}
+                </p>
+              </div>
+
+              <div class="mt-2">
+                <p class="truncate text-sm text-text-main/85" [title]="eq.tipoEquipo">
+                  {{ eq.tipoEquipo }}
+                </p>
+                @if (eq.marcaModelo) {
+                  <p class="truncate text-xs text-text-main/60" [title]="eq.marcaModelo">
+                    {{ eq.marcaModelo }}
+                  </p>
+                }
+              </div>
+
+              <div class="mt-2.5 flex items-end justify-between gap-2 border-t border-border pt-2.5">
+                <p class="text-xs text-text-main/50">Saldo pendiente</p>
+                <p
+                  class="whitespace-nowrap font-mono text-base font-bold"
+                  [ngClass]="eq.saldoPendiente > 0 ? 'text-red-600' : 'text-green-600'"
+                >
+                  {{ formatMoneda(eq.saldoPendiente, eq.montoEstimadoMoneda) }}
+                </p>
+              </div>
+            </article>
+          } @empty {
+            <app-empty-state icon="inbox" title="No hay equipos pendientes" />
+          }
+        </div>
+
+        <!-- ============ ESCRITORIO: tabla original ============ -->
+        <div class="table-wrap hidden md:block">
+          <table class="table-compact">
+            <thead>
+              <tr class="border-b border-border text-left text-xs uppercase tracking-widest text-text-main/60">
+                <th class="p-3">Orden</th>
+                <th class="p-3">Cliente</th>
+                <th class="p-3">Equipo</th>
+                <th class="p-3">Estado</th>
+                <th class="p-3 text-right">Saldo</th>
+                <th class="p-3 text-right">Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (eq of summary.equiposPendientes; track eq.id) {
+                <tr class="border-b border-border/50 transition-colors hover:bg-text-main/10">
+                  <td class="p-3 font-mono text-cyan-accent">
+                    <a
+                      [routerLink]="['/servicios']"
+                      [queryParams]="{ orden: eq.id }"
+                      class="hover:underline"
+                      [title]="eq.numeroOrden"
+                    >{{ eq.numeroOrden }}</a>
+                    <div class="mt-0.5"><app-entity-id [id]="eq.id" /></div>
+                  </td>
+                  <td class="max-w-52">
+                    <p class="truncate font-medium" [title]="eq.clienteNombre">{{ eq.clienteNombre }}</p>
+                    <p class="truncate text-xs text-text-main/60" [title]="eq.clienteTelefono">{{ eq.clienteTelefono }}</p>
+                  </td>
+                  <td class="max-w-48">
+                    <p class="truncate" [title]="eq.tipoEquipo">{{ eq.tipoEquipo }}</p>
+                    @if (eq.marcaModelo) {
+                      <p class="truncate text-xs text-text-main/60" [title]="eq.marcaModelo">{{ eq.marcaModelo }}</p>
+                    }
+                  </td>
+                  <td class="p-3">
+                    <span
+                      class="badge-status"
+                      [class]="getEstadoClass(eq.estado)"
+                      [ngClass]="{
+                        'badge-info': eq.estado === 'RECIBIDO',
+                        'badge-warning': eq.estado === 'EN_REVISION',
+                        'badge-danger': eq.estado === 'ESPERANDO_REPUESTO' || eq.estado === 'CANCELADO',
+                        'badge-success': eq.estado === 'REPARADO',
+                        'badge-neutral': eq.estado === 'ENTREGADO'
+                      }"
+                    >{{ eq.estado }}</span>
+                  </td>
+                  <td
+                    class="p-3 text-right font-mono"
+                    [ngClass]="eq.saldoPendiente > 0 ? 'text-red-400' : 'text-green-400'"
+                  >
+                    {{ formatMoneda(eq.saldoPendiente, eq.montoEstimadoMoneda) }}
+                  </td>
+                  <td class="p-3 text-right whitespace-nowrap text-text-main/60">
+                    {{ formatDate(eq.createdAt) }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="p-0">
+                    <app-empty-state icon="inbox" title="No hay equipos pendientes" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  }
+</div>

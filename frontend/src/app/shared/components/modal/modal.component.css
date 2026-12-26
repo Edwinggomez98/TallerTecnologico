@@ -1,0 +1,24 @@
+/* =========================================================
+   Modal — ajustes de móvil (< md).
+   El contenido del pie se proyecta desde el componente padre,
+   por eso se necesita ::ng-deep para alcanzar sus botones.
+   ========================================================= */
+
+/* Altura táctil mínima para los botones del pie del modal en móvil. */
+:host ::ng-deep .modal-footer button {
+  min-height: 44px;
+}
+
+/* Los botones directos del pie ocupan todo el ancho en móvil
+   (se apilan uno debajo del otro). */
+:host ::ng-deep .modal-footer > div > button,
+:host ::ng-deep .modal-footer > button {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  :host ::ng-deep .modal-footer > div > button,
+  :host ::ng-deep .modal-footer > button {
+    width: auto;
+  }
+}
