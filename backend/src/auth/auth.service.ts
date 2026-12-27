@@ -1,5 +1,10 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { BadRequestException, ConflictException, Inject } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -7,14 +12,11 @@ import { Repository } from 'typeorm';
 import { Response } from 'express';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
-import { SupabaseClient } from '@supabase/supabase-js';
 import { Usuario } from '../entities/usuario.entity';
 import { TokenBlacklist } from '../entities/token-blacklist.entity';
-import { RolUsuario } from '../entities/enums';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { SUPABASE_ADMIN_CLIENT, SUPABASE_ANON_CLIENT } from '../supabase/supabase.client';
+import { BetterAuthService } from './better-auth.service';
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
@@ -36,10 +38,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     @Inject('JWT_REFRESH_SECRET')
     private readonly jwtRefreshSecret: string,
-    @Inject(SUPABASE_ANON_CLIENT)
-    private readonly supabaseAnon: SupabaseClient,
-    @Inject(SUPABASE_ADMIN_CLIENT)
-    private readonly supabaseAdmin: SupabaseClient,
+    private readonly betterAuth: BetterAuthService,
   ) {}
 
   /** Las cookies solo se marcan secure en producción (HTTPS). */
@@ -52,28 +51,37 @@ export class AuthService {
   }
 
   /**
-   * Login (flujo híbrido — Opción B):
-   *  1. Las credenciales se verifican contra Supabase Auth (auth.users) usando
-   *     el cliente ANON (la service role NO puede iniciar sesión de usuario).
-   *  2. En éxito, el perfil de negocio se resuelve en public.usuarios por
-   *     `auth_user_id` (poblado por el trigger handle_new_user).
-   *  3. Se continúa emitiendo tokens de sesión + cookies HttpOnly EXACTAMENTE
-   *     como antes, pero el access token se firma con SUPABASE_JWT_SECRET
-   *     (JwtModule), por lo que JwtStrategy lo valida sin cambios.
+   * Login con Better Auth (self-hosted):
+   *  1. Se buscan el usuario y su cuenta `credential` en Better Auth y se
+   *     verifica la contraseña con el hasher de Better Auth.
+   *  2. El perfil de negocio se resuelve en public.usuarios por `auth_user_id`
+   *     (con fallback por username para perfiles legacy).
+   *  3. Se emiten los JWT de sesión + cookies HttpOnly como siempre.
    *
-   * El campo `username` del form acepta email o username histórico: el trigger
-   * handle_new_user establece username = email en auth.users, por lo que basta
-   * normalizar a minúsculas y usarlo como email de Supabase Auth.
+   * El campo `username` del form acepta el correo electrónico de la cuenta.
    */
   async login(loginDto: LoginDto, res: Response, ip: string) {
     const email = loginDto.username.trim().toLowerCase();
+    const ctx = await this.betterAuth.auth.$context;
 
-    const { data, error } = await this.supabaseAnon.auth.signInWithPassword({
-      email,
-      password: loginDto.password,
+    const registro = await ctx.internalAdapter.findUserByEmail(email, {
+      includeAccounts: true,
     });
+    const credential = registro?.accounts.find(
+      (account) =>
+        account.providerId === 'credential' &&
+        account.accountId === registro.user.id,
+    );
 
-    if (error || !data?.user) {
+    const passwordOk =
+      registro && credential?.password
+        ? await ctx.password.verify({
+            hash: credential.password,
+            password: loginDto.password,
+          })
+        : false;
+
+    if (!registro || !passwordOk) {
       // M-5: auditoría de intentos de login fallidos
       this.logger.warn(
         `Login fallido email=${email} ip=${ip} at=${new Date().toISOString()}`,
@@ -81,13 +89,26 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    // Resolver el perfil de negocio en public.usuarios (auth_user_id == auth.users.id)
-    const usuario = await this.usuarioRepository.findOne({
-      where: { authUserId: data.user.id },
+    const authUserId = registro.user.id;
+
+    // Resolver el perfil de negocio en public.usuarios (auth_user_id == Better Auth user id)
+    let usuario = await this.usuarioRepository.findOne({
+      where: { authUserId },
     });
 
     if (!usuario) {
-      this.logger.warn(`Usuario autenticado en Supabase sin perfil: ${data.user.id}`);
+      // Fallback: perfil legacy con el mismo username y aún sin vincular.
+      usuario = await this.usuarioRepository.findOne({
+        where: { username: email },
+      });
+      if (usuario && !usuario.authUserId) {
+        usuario.authUserId = authUserId;
+        await this.usuarioRepository.save(usuario);
+      }
+    }
+
+    if (!usuario) {
+      this.logger.warn(`Usuario autenticado en Better Auth sin perfil: ${authUserId}`);
       throw new UnauthorizedException('Usuario no encontrado en el sistema');
     }
 
@@ -180,13 +201,10 @@ export class AuthService {
   }
 
   /**
-   * Cambio de contraseña (flujo híbrido — Opción B).
-   *
-   * La contraseña ya NO vive en public.usuarios.password_hash (legacy bcrypt):
-   * se actualiza directamente en auth.users de Supabase Auth.
-   *   - La contraseña ACTUAL se verifica con signInWithPassword (cliente anon).
-   *   - La NUEVA se aplica con la API de administración (service_role):
-   *     supabaseAdmin.auth.admin.updateUserById(authUserId, { password }).
+   * Cambio de contraseña con Better Auth:
+   *  - La contraseña actual se verifica contra la cuenta `credential`.
+   *  - La nueva se hashea con el hasher de Better Auth y se guarda en la
+   *    cuenta `credential` del usuario.
    */
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const usuario = await this.usuarioRepository.findOne({
@@ -198,7 +216,7 @@ export class AuthService {
     }
 
     if (!usuario.authUserId) {
-      throw new BadRequestException('El usuario no está vinculado a Supabase Auth');
+      throw new BadRequestException('El usuario no está vinculado a Better Auth');
     }
 
     // Las contraseñas nueva y confirmación deben coincidir
@@ -211,25 +229,28 @@ export class AuthService {
       throw new BadRequestException('La nueva contraseña debe ser diferente a la actual');
     }
 
-    // Verificar la contraseña actual contra auth.users (username == email por el trigger)
-    const { error: verifyError } = await this.supabaseAnon.auth.signInWithPassword({
-      email: usuario.username,
+    const ctx = await this.betterAuth.auth.$context;
+    const account = await ctx.internalAdapter.findCredentialAccount(usuario.authUserId);
+
+    if (!account?.password) {
+      throw new BadRequestException('El usuario no tiene una contraseña configurada');
+    }
+
+    const passwordOk = await ctx.password.verify({
+      hash: account.password,
       password: dto.currentPassword,
     });
 
-    if (verifyError) {
+    if (!passwordOk) {
       throw new BadRequestException('La contraseña actual es incorrecta');
     }
 
-    // Actualizar la contraseña en Supabase Auth con la API de administración
-    const { error: updateError } = await this.supabaseAdmin.auth.admin.updateUserById(
-      usuario.authUserId,
-      { password: dto.newPassword },
-    );
-
-    if (updateError) {
+    try {
+      const passwordHash = await ctx.password.hash(dto.newPassword);
+      await ctx.internalAdapter.updateAccount(account.id, { password: passwordHash });
+    } catch (error) {
       this.logger.error(
-        `No se pudo actualizar la contraseña de ${usuario.id}: ${updateError.message}`,
+        `No se pudo actualizar la contraseña de ${usuario.id}: ${(error as Error).message}`,
       );
       throw new BadRequestException('No se pudo actualizar la contraseña');
     }
@@ -239,124 +260,13 @@ export class AuthService {
     };
   }
 
-  /**
-   * Alta de usuario desde el panel de administración (flujo híbrido).
-   *
-   *  1. La cuenta se crea en Supabase Auth con la API de administración
-   *     (service_role): auth.admin.createUser({ email, password, ... }).
-   *  2. El trigger handle_new_user crea el perfil en public.usuarios con rol
-   *     CAJERO (id = auth.users.id, username = email).
-   *  3. Si el trigger no está instalado, se crea el perfil aquí como fallback.
-   *
-   * H-5: el DTO no trae `rol`; todo usuario nuevo nace CAJERO y solo un admin
-   * puede cambiarlo vía PATCH /users/:id.
-   */
-  async register(registerDto: RegisterDto) {
-    // El campo `username` del formulario es el correo electrónico.
-    const email = registerDto.username.trim().toLowerCase();
-
-    // Evitar duplicados en el perfil de negocio antes de llamar a Supabase.
-    // Si el perfil existe pero NO está vinculado a Supabase Auth (usuario legacy
-    // con password_hash bcrypt), se permite continuar: el trigger lo vinculará
-    // al nuevo auth.users en lugar de crear un perfil duplicado.
-    const existingUser = await this.usuarioRepository.findOne({
-      where: { username: email },
-    });
-
-    if (existingUser?.authUserId) {
-      throw new ConflictException('El correo ya está registrado');
-    }
-
-    // 1) Crear la cuenta en auth.users.
-    //    email_confirm: true → el usuario puede iniciar sesión de inmediato,
-    //    sin correo de confirmación (la cuenta la crea un administrador).
-    const { data, error } = await this.supabaseAdmin.auth.admin.createUser({
-      email,
-      password: registerDto.password,
-      email_confirm: true,
-      user_metadata: { full_name: registerDto.nombreCompleto },
-    });
-
-    if (error || !data?.user) {
-      this.logger.error(
-        `No se pudo crear el usuario en Supabase Auth (${email}): ${error?.message}`,
-      );
-
-      // Supabase devuelve 422 cuando el email ya existe en auth.users.
-      if (error?.status === 422 || error?.code === 'email_exists') {
-        throw new ConflictException('El correo ya está registrado');
-      }
-
-      throw new BadRequestException('No se pudo crear el usuario');
-    }
-
-    // 2) El trigger ya debería haber creado el perfil; resolverlo por auth_user_id.
-    let usuario = await this.usuarioRepository.findOne({
-      where: { authUserId: data.user.id },
-    });
-
-    // Fallback: trigger ausente o no aplicado → crear/vincular el perfil aquí.
-    if (!usuario) {
-      // Usuario legacy con el mismo correo y sin vincular: reutilizar su fila
-      // para no romper las FKs existentes (ventas, caja, etc.).
-      const legacyUser = await this.usuarioRepository.findOne({
-        where: { username: email },
-      });
-
-      if (legacyUser && !legacyUser.authUserId) {
-        legacyUser.authUserId = data.user.id;
-        legacyUser.nombreCompleto = registerDto.nombreCompleto;
-        legacyUser.activo = true;
-        usuario = legacyUser;
-      } else {
-        usuario = this.usuarioRepository.create({
-          id: data.user.id,
-          authUserId: data.user.id,
-          username: email,
-          nombreCompleto: registerDto.nombreCompleto,
-          rol: RolUsuario.CAJERO,
-          activo: true,
-        });
-      }
-
-      try {
-        await this.usuarioRepository.save(usuario);
-      } catch (profileError) {
-        // Revertir la cuenta de Auth para no dejar usuarios huérfanos.
-        await this.supabaseAdmin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
-        this.logger.error(
-          `No se pudo crear el perfil de ${email}: ${(profileError as Error).message}`,
-        );
-        throw new BadRequestException('No se pudo crear el perfil del usuario');
-      }
-    } else {
-      // Mantener sincronizados nombre y correo con lo que capturó el admin.
-      if (
-        usuario.nombreCompleto !== registerDto.nombreCompleto ||
-        usuario.username !== email
-      ) {
-        usuario.nombreCompleto = registerDto.nombreCompleto;
-        usuario.username = email;
-        await this.usuarioRepository.save(usuario);
-      }
-    }
-
-    return {
-      id: usuario.id,
-      username: usuario.username,
-      nombreCompleto: usuario.nombreCompleto,
-      rol: usuario.rol,
-      message: 'Usuario registrado exitosamente',
-    };
-  }
-
   // ---------------------------------------------------------------------------
   // Tokens & cookies
   // ---------------------------------------------------------------------------
 
   private generateTokens(usuario: Usuario, res: Response) {
-    // Access token: `sub` = UUID de auth.users (authUserId) → JwtStrategy lo
-    // resuelve con `payload.sub` contra la columna auth_user_id.
+    // Access token: `sub` = UUID del usuario en Better Auth (authUserId) →
+    // JwtStrategy lo resuelve con `payload.sub` contra `auth_user_id`.
     const accessPayload = {
       sub: usuario.authUserId,
       username: usuario.username,

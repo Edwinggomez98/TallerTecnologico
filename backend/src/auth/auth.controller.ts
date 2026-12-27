@@ -66,7 +66,7 @@ export class AuthController {
   /**
    * El registro público está deshabilitado: el sistema solo admite dos
    * cuentas fijas (admin y vendedor) definidas en variables de entorno y
-   * sincronizadas al arrancar (UsuariosFijosService).
+   * sincronizadas al arrancar en Better Auth (UsuariosFijosService).
    */
   @UseGuards(JwtAuthGuard)
   @Post('register')

@@ -9,8 +9,8 @@
 --   * Deudas entrantes/salientes, flujo de clientes y fondo de reserva
 --
 -- IMPORTANTE:
---   * NO elimina la tabla `usuarios` para no romper el vínculo con Supabase
---     Auth (auth_user_id) ni las cuentas fijas admin/vendedor. Si la tabla está
+--   * NO elimina la tabla `usuarios` para no romper el vínculo con Better Auth
+--     (auth_user_id) ni las cuentas fijas admin/vendedor. Si la tabla está
 --     vacía (primer arranque local) crea dos perfiles placeholder que el
 --     backend enlaza al iniciar (UsuariosFijosService).
 --   * Es idempotente: se puede ejecutar tantas veces como se quiera; trunca
@@ -19,7 +19,7 @@
 --
 -- Uso:
 --   node backend/scripts/db.cjs reset     (o npm run db:reset en backend)
---   En Supabase: ejecutar este archivo en SQL Editor o vía psql.
+--   En Neon: ejecutar este archivo en SQL Editor o vía psql.
 -- ============================================================================
 
 BEGIN;
@@ -67,7 +67,7 @@ BEGIN
   LIMIT 1;
 
   IF v_admin IS NULL THEN
-    -- BD nueva: crear perfil placeholder (se enlaza con Supabase al arrancar).
+    -- BD nueva: crear perfil placeholder (se enlaza con Better Auth al arrancar).
     INSERT INTO public.usuarios (id, username, nombre_completo, rol, activo)
     VALUES ('00000000-0000-4000-8000-000000000001'::uuid,
             'admin@tudominio.com', 'Administrador', 5, true)

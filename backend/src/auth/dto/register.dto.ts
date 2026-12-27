@@ -10,8 +10,8 @@ import { IsString, IsNotEmpty, MinLength, Matches, IsEmail, MaxLength } from 'cl
 export class RegisterDto {
   /**
    * El campo se llama `username` por compatibilidad con el frontend, pero su
-   * valor es el correo electrónico: Supabase Auth identifica a los usuarios
-   * por email y el trigger handle_new_user lo copia a public.usuarios.username.
+   * valor es el correo electrónico: Better Auth identifica a los usuarios
+   * por email y se copia a public.usuarios.username.
    */
   @IsString()
   @IsNotEmpty({ message: 'El correo electrónico es requerido' })

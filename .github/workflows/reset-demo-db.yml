@@ -38,9 +38,9 @@ jobs:
           # (Neon: postgresql://usuario:password@ep-xxx.region.aws.neon.tech/neondatabase?sslmode=require)
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # Configuración TLS opcional (repository variables). Compatible con
-          # Neon: TLS cifrado sin exigir CA propia. Si usas Supabase y quieres
-          # verificación estricta, define DB_SSL_CA_FILE=database/supabase-ca-2021.pem
-          # y DB_SSL_REJECT_UNAUTHORIZED=true.
+          # Neon: TLS cifrado sin exigir CA propia. Para verificación estricta
+          # define DB_SSL_REJECT_UNAUTHORIZED=true y DB_SSL_CA_FILE con el PEM
+          # de la CA (o DB_SSL_CA con su contenido).
           DB_SSL: ${{ vars.DB_SSL || 'true' }}
           DB_SSL_CA_FILE: ${{ vars.DB_SSL_CA_FILE }}
           DB_SSL_REJECT_UNAUTHORIZED: ${{ vars.DB_SSL_REJECT_UNAUTHORIZED || 'false' }}

@@ -15,10 +15,8 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     'DB_PASSWORD',
     'DB_DATABASE',
     'DB_SYNCHRONIZE',
-    'SUPABASE_URL',
-    'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_ROLE_KEY',
-    'SUPABASE_JWT_SECRET',
+    'BETTER_AUTH_SECRET',
+    'BETTER_AUTH_URL',
     'JWT_REFRESH_SECRET',
     'JWT_EXPIRES_IN',
     // Cuentas fijas del sistema (solo admin y vendedor)
@@ -47,22 +45,28 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     throw new Error(`NODE_ENV must be development, production, or test. Received: ${nodeEnv}`);
   }
 
+  const betterAuthUrl = String(config.BETTER_AUTH_URL).trim();
+  if (!/^https?:\/\//i.test(betterAuthUrl)) {
+    throw new Error(
+      `BETTER_AUTH_URL must start with http:// or https://. Received: ${betterAuthUrl}`,
+    );
+  }
+
   const jwtRefreshSecret = String(config.JWT_REFRESH_SECRET);
-  const supabaseJwtSecret = String(config.SUPABASE_JWT_SECRET);
+  const betterAuthSecret = String(config.BETTER_AUTH_SECRET);
 
   // C-4: los secrets se validan SIEMPRE (excepto en NODE_ENV=test, que usa
   // secretos de prueba). Antes solo se validaban en production, de modo que un
   // NODE_ENV mal seteado (ej. 'prod' o vacío tras un typo) arrancaba con
   // secrets débiles. Ahora falla rápido en cualquier entorno real.
   //
-  // Flujo híbrido (Opción B): la firma del access token depende EXCLUSIVAMENTE
-  // de SUPABASE_JWT_SECRET (JwtModule + JwtStrategy). JWT_SECRET legacy ya no
-  // se exige ni se valida. JWT_REFRESH_SECRET sigue firmando los refresh tokens.
+  // Better Auth usa BETTER_AUTH_SECRET para hashear contraseñas y firmar sus
+  // datos; además el backend firma con él los access tokens (JwtModule +
+  // JwtStrategy). JWT_REFRESH_SECRET firma los refresh tokens.
   if (nodeEnv !== 'test') {
-    if (supabaseJwtSecret.length < 32) {
+    if (betterAuthSecret.length < 32) {
       throw new Error(
-        `SUPABASE_JWT_SECRET must be at least 32 characters (current: ${supabaseJwtSecret.length}). ` +
-          'Copy it from your Supabase project: Dashboard → Settings → API → JWT Secret.',
+        `BETTER_AUTH_SECRET must be at least 32 characters (current: ${betterAuthSecret.length}).`,
       );
     }
 
@@ -73,25 +77,25 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
       'change_in_production',
       'change_me_generate_a_long_random_secret',
       'change_me_generate_a_long_random_refresh_secret',
-      'change_me_generate_a_long_supabase_jwt_secret',
+      'change_me_generate_a_long_better_auth_secret',
       'dev_only_jwt_secret_replace_before_deploy_32chars_min',
     ];
     if (
-      KNOWN_WEAK_SECRETS.includes(supabaseJwtSecret) ||
-      KNOWN_WEAK_SECRETS.some((weak) => supabaseJwtSecret.startsWith(weak)) ||
-      supabaseJwtSecret.includes('change_me') ||
-      supabaseJwtSecret.includes('super_secret')
+      KNOWN_WEAK_SECRETS.includes(betterAuthSecret) ||
+      KNOWN_WEAK_SECRETS.some((weak) => betterAuthSecret.startsWith(weak)) ||
+      betterAuthSecret.includes('change_me') ||
+      betterAuthSecret.includes('super_secret')
     ) {
       throw new Error(
-        'SUPABASE_JWT_SECRET uses a known default/placeholder value. ' +
-          'Copy the real one from your Supabase project: Settings → API → JWT Secret.',
+        'BETTER_AUTH_SECRET uses a known default/placeholder value. Generate a random secret.',
       );
     }
 
     if (jwtRefreshSecret.length < 32) {
       throw new Error(
-        `JWT_REFRESH_SECRET must be at least 32 characters (current: ${jwtRefreshSecret.length}).`,  );
-        }
+        `JWT_REFRESH_SECRET must be at least 32 characters (current: ${jwtRefreshSecret.length}).`,
+      );
+    }
 
     if (
       KNOWN_WEAK_SECRETS.includes(jwtRefreshSecret) ||
@@ -103,8 +107,8 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
       );
     }
 
-    if (supabaseJwtSecret === jwtRefreshSecret) {
-      throw new Error('SUPABASE_JWT_SECRET and JWT_REFRESH_SECRET must be different values.');
+    if (betterAuthSecret === jwtRefreshSecret) {
+      throw new Error('BETTER_AUTH_SECRET and JWT_REFRESH_SECRET must be different values.');
     }
   }
 

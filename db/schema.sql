@@ -1,19 +1,21 @@
 -- ============================================================================
--- Taller Tecnológico — ESQUEMA DE BASE DE DATOS (PostgreSQL 13+ / Supabase)
+-- Taller Tecnológico — ESQUEMA DE BASE DE DATOS (PostgreSQL 13+ / Neon)
 -- ============================================================================
 -- Build inicial reproducible: crea todas las tablas, enums, índices y FKs
--- que esperan las entidades TypeORM del backend.
+-- que esperan las entidades TypeORM del backend, además del schema
+-- `better_auth` con las tablas de Better Auth (usuarios y contraseñas).
 --
 -- Uso:
 --   - Base local (Docker): se ejecuta automáticamente al crear el contenedor
---     (ver docker-compose.yml -> /docker-entrypoint-initdb.d/01_schema.sql).
+--     (ver docker-compose.yml -> /docker-entrypoint-initdb.d/01-schema.sql).
 --   - Base existente/vacía:  node backend/scripts/db.cjs init
 --     (equivale a aplicar este archivo + db/seed.sql).
---   - Supabase: pegarlo en SQL Editor o aplicar con psql.
+--   - Neon: aplicar con `npm run db:init` o pegar en el SQL Editor.
 --
--- NOTA: este archivo es destructivo sobre las tablas de la aplicación
--- (las elimina y recrea). No toca auth.users ni otras tablas del sistema.
--- Para el reinicio semanal de datos usar db/seed.sql (no borra el esquema).
+-- NOTA: este archivo es destructivo sobre las tablas de negocio de `public`
+-- (las elimina y recrea). No toca el schema `better_auth` ni otras tablas
+-- del sistema. Para el reinicio semanal de datos usar db/seed.sql (no borra
+-- el esquema ni las cuentas de Better Auth).
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -84,7 +86,7 @@ CREATE TYPE "public"."deudas_moneda_enum" AS ENUM ('USD', 'COP', 'Bs', 'USDT');
 -- 2. TABLAS
 -- ============================================================================
 
--- usuarios: perfil de negocio vinculado a Supabase Auth (auth.users.id).
+-- usuarios: perfil de negocio vinculado a Better Auth (better_auth.auth_users.id).
 -- rol: 1=CAJERO, 2=TECNICO, 3=ADMIN_ALT, 5=ADMIN
 CREATE TABLE "public"."usuarios" (
   "id"              uuid NOT NULL DEFAULT uuid_generate_v4(),
@@ -439,3 +441,77 @@ DROP TRIGGER IF EXISTS "update_fondo_reserva_caja_updated_at" ON "public"."fondo
 CREATE TRIGGER "update_fondo_reserva_caja_updated_at"
   BEFORE UPDATE ON "public"."fondo_reserva_caja"
   FOR EACH ROW EXECUTE FUNCTION "public"."update_updated_at_column"();
+
+-- ============================================================================
+-- 5. BETTER AUTH (schema separado `better_auth`)
+-- ============================================================================
+-- Tablas administradas por Better Auth (self-hosted). Se crean con
+-- IF NOT EXISTS y NO se eliminan en los resets: las cuentas fijas se
+-- sincronizan al arrancar el backend (UsuariosFijosService).
+-- Los ids son UUID (advanced.database.generateId = 'uuid') para enlazar con
+-- public.usuarios.auth_user_id.
+CREATE SCHEMA IF NOT EXISTS "better_auth";
+
+CREATE TABLE IF NOT EXISTS "better_auth"."auth_users" (
+  "id"            uuid NOT NULL DEFAULT gen_random_uuid(),
+  "name"          text NOT NULL,
+  "email"         text NOT NULL,
+  "emailVerified" boolean NOT NULL DEFAULT false,
+  "image"         text,
+  "createdAt"     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  "updatedAt"     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT "auth_users_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "auth_users_email_unique" UNIQUE ("email")
+);
+
+CREATE TABLE IF NOT EXISTS "better_auth"."auth_sessions" (
+  "id"        uuid NOT NULL DEFAULT gen_random_uuid(),
+  "expiresAt" TIMESTAMP WITH TIME ZONE NOT NULL,
+  "token"     text NOT NULL,
+  "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  "ipAddress" text,
+  "userAgent" text,
+  "userId"    uuid NOT NULL,
+  CONSTRAINT "auth_sessions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "auth_sessions_token_unique" UNIQUE ("token"),
+  CONSTRAINT "auth_sessions_userId_fkey"
+    FOREIGN KEY ("userId") REFERENCES "better_auth"."auth_users"("id")
+    ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "auth_sessions_userId_idx"
+  ON "better_auth"."auth_sessions" ("userId");
+
+CREATE TABLE IF NOT EXISTS "better_auth"."auth_accounts" (
+  "id"                     uuid NOT NULL DEFAULT gen_random_uuid(),
+  "accountId"              text NOT NULL,
+  "providerId"             text NOT NULL,
+  "userId"                 uuid NOT NULL,
+  "accessToken"            text,
+  "refreshToken"           text,
+  "idToken"                text,
+  "accessTokenExpiresAt"   TIMESTAMP WITH TIME ZONE,
+  "refreshTokenExpiresAt"  TIMESTAMP WITH TIME ZONE,
+  "scope"                  text,
+  "password"               text,
+  "createdAt"              TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  "updatedAt"              TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT "auth_accounts_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "auth_accounts_userId_fkey"
+    FOREIGN KEY ("userId") REFERENCES "better_auth"."auth_users"("id")
+    ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "auth_accounts_userId_idx"
+  ON "better_auth"."auth_accounts" ("userId");
+
+CREATE TABLE IF NOT EXISTS "better_auth"."auth_verifications" (
+  "id"         uuid NOT NULL DEFAULT gen_random_uuid(),
+  "identifier" text NOT NULL,
+  "value"      text NOT NULL,
+  "expiresAt"  TIMESTAMP WITH TIME ZONE NOT NULL,
+  "createdAt"  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  "updatedAt"  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT "auth_verifications_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX IF NOT EXISTS "auth_verifications_identifier_idx"
+  ON "better_auth"."auth_verifications" ("identifier");

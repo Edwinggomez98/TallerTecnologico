@@ -18,16 +18,13 @@ const cookieExtractor = (req: Request): string | null => {
 };
 
 /**
- * Estrategia JWT (flujo híbrido — Opción B).
+ * Estrategia JWT.
  *
  * El access token es un JWT emitido por el backend firmado con
- * SUPABASE_JWT_SECRET (ver AuthService.generateTokens y AuthModule).
- * Al validarlo con el secret del proyecto de Supabase garantizamos que:
- *  - el token fue emitido por nuestra API (mismo secret que Supabase Auth) y
- *  - es intercambiable con los tokens que emite Supabase Auth (HS256).
+ * BETTER_AUTH_SECRET (ver AuthService.generateTokens y AuthModule).
  *
- * El claim `sub` del payload es el UUID de `auth.users`; por eso el perfil
- * de negocio se busca en `usuarios` por su columna `auth_user_id`.
+ * El claim `sub` del payload es el UUID del usuario de Better Auth; por eso el
+ * perfil de negocio se busca en `usuarios` por su columna `auth_user_id`.
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -42,7 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
-      secretOrKey: configService.getOrThrow<string>('SUPABASE_JWT_SECRET'),
+      secretOrKey: configService.getOrThrow<string>('BETTER_AUTH_SECRET'),
     });
   }
 

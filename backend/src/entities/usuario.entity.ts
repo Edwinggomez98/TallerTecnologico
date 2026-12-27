@@ -14,10 +14,9 @@ export class Usuario {
   passwordHash: string;
 
   /**
-   * FK al `auth.users.id` de Supabase (flujo híbrido — Opción B).
-   * Se llena automáticamente por el trigger `handle_new_user`
-   * (backend/database/migrations/002_supabase_auth.sql).
-   * Nullable por compatibilidad con usuarios creados antes de Supabase Auth.
+   * UUID del usuario en Better Auth (`better_auth.auth_users.id`, schema
+   * separado). Lo sincroniza UsuariosFijosService al arrancar el backend.
+   * Nullable por compatibilidad con perfiles creados antes de Better Auth.
    */
   @Column({ name: 'auth_user_id', type: 'uuid', nullable: true, unique: true })
   authUserId: string;
