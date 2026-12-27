@@ -17,7 +17,6 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Public } from './jwt-auth.guard';
-import { isAdminRole } from '../entities/enums';
 import { REFRESH_TOKEN_COOKIE } from './cookie.constants';
 
 @Controller('auth')
@@ -64,14 +63,16 @@ export class AuthController {
     return this.authService.changePassword(req.user.userId, dto);
   }
 
+  /**
+   * El registro público está deshabilitado: el sistema solo admite dos
+   * cuentas fijas (admin y vendedor) definidas en variables de entorno y
+   * sincronizadas al arrancar (UsuariosFijosService).
+   */
   @UseGuards(JwtAuthGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } }) // M-2: evitar spam de creación de usuarios
   @Post('register')
-  async register(@Body() registerDto: RegisterDto, @Request() req: any) {
-    // Only admins can register new users (centralized check)
-    if (!isAdminRole(req.user.rol)) {
-      throw new ForbiddenException('Solo los administradores pueden registrar nuevos usuarios');
-    }
-    return this.authService.register(registerDto);
+  async register(@Body() _registerDto: RegisterDto): Promise<never> {
+    throw new ForbiddenException(
+      'El registro de usuarios está deshabilitado. Solo existen las cuentas de administrador y vendedor configuradas en el sistema.',
+    );
   }
 }

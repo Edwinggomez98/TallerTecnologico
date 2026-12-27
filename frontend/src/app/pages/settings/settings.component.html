@@ -103,141 +103,19 @@
     </form>
   </section>
 
-    <!-- Register User Panel - Only visible for Admins -->
-    @if (isAdmin()) {
-      <section class="bg-card/90 border border-border p-6 rounded-2xl shadow-card" aria-labelledby="panel-registrar-usuario">
-        <div class="flex items-center gap-3 mb-6">
-          <span class="flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="8.5" cy="7" r="4"/>
-              <line x1="20" y1="8" x2="20" y2="14"/>
-              <line x1="23" y1="11" x2="17" y2="11"/>
-            </svg>
-          </span>
-          <div>
-            <h2 id="panel-registrar-usuario" class="text-lg font-bold text-text-main">Registrar usuario</h2>
-            <p class="text-sm text-text-main/50">Agrega un nuevo usuario al sistema</p>
-          </div>
-        </div>
-
-        <form (ngSubmit)="onRegister()" class="space-y-4">
-          <!-- Email Field — Supabase Auth identifica al usuario por correo -->
-          <div>
-            <label for="username" class="block text-sm font-medium text-text-main/75 mb-2">
-              Correo electrónico
-            </label>
-            <input
-              type="email"
-              id="username"
-              [(ngModel)]="newUser().username"
-              [ngModelOptions]="{standalone: true}"
-              placeholder="jperez@tienda.com"
-              autocomplete="email"
-              class="input input--lg"/>
-          </div>
-
-          <!-- Full Name Field -->
-          <div>
-            <label for="nombreCompleto" class="block text-sm font-medium text-text-main/75 mb-2">
-              Nombre completo
-            </label>
-            <input
-              type="text"
-              id="nombreCompleto"
-              [(ngModel)]="newUser().nombreCompleto"
-              [ngModelOptions]="{standalone: true}"
-              placeholder="Juan Pérez"
-              class="input input--lg"/>
-          </div>
-
-          <!-- Role note — H-5: el rol ya no se elige aquí; se crea como Vendedor (CAJERO)
-               y un admin lo cambia después si hace falta. -->
-          <div>
-            <label for="rol" class="block text-sm font-medium text-text-main/75 mb-2">
-              Rol del usuario
-            </label>
-            <input
-              type="text"
-              id="rol"
-              value="Vendedor (por defecto)"
-              disabled
-              class="input input--lg cursor-not-allowed opacity-60"/>
-          </div>
-
-          <!-- Password Field -->
-          <div>
-            <label for="password" class="block text-sm font-medium text-text-main/75 mb-2">
-              Contraseña
-            </label>
-            <div class="relative">
-              <input
-                [type]="showPassword() ? 'text' : 'password'"
-                id="password"
-                [(ngModel)]="newUser().password"
-                [ngModelOptions]="{standalone: true}"
-                placeholder="Mínimo 8 caracteres, con letra y número"
-                class="input input--lg pr-12"/>
-              <button
-                type="button"
-                (click)="togglePasswordVisibility()"
-                class="btn btn-ghost absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 p-2 text-text-main/60 hover:text-text-main/75">
-                <svg *ngIf="!showPassword()" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                </svg>
-                <svg *ngIf="showPassword()" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                  <line x1="1" y1="1" x2="23" y2="23"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- Confirm Password Field -->
-          <div>
-            <label for="confirmPassword" class="block text-sm font-medium text-text-main/75 mb-2">
-              Confirmar contraseña
-            </label>
-            <input
-              [type]="showPassword() ? 'text' : 'password'"
-              id="confirmPassword"
-              [(ngModel)]="confirmPassword"
-              [ngModelOptions]="{standalone: true}"
-              placeholder="••••••••"
-              class="input input--lg"/>
-          </div>
-
-          <!-- Submit Button -->
-          <button
-            type="submit"
-            [disabled]="isSubmitting()"
-            class="btn btn-primary px-4 py-3">
-            <span *ngIf="!isSubmitting()">Registrar usuario</span>
-            <span *ngIf="isSubmitting()" class="flex items-center justify-center gap-2">
-              <svg class="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-              </svg>
-              Registrando...
-            </span>
-          </button>
-        </form>
-      </section>
-    } @else {
-      <!-- Non-admin message -->
-      <section class="flex min-h-panel flex-col items-center justify-center rounded-2xl border border-border bg-card/90 p-6 shadow-card">
-        <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10">
-          <svg class="w-8 h-8 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <h3 class="mb-2 text-lg font-bold text-text-main/85">Acceso restringido</h3>
-        <p class="max-w-xs text-center text-sm text-text-main/50">
-          Solo los administradores pueden registrar nuevos usuarios en el sistema.
-        </p>
-      </section>
-    }
+    <!-- El alta de usuarios está deshabilitada: solo existen dos cuentas fijas
+         (admin y vendedor) configuradas en el backend (.env). -->
+    <section class="flex min-h-panel flex-col items-center justify-center rounded-2xl border border-border bg-card/90 p-6 shadow-card">
+      <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10">
+        <svg class="w-8 h-8 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h3 class="mb-2 text-lg font-bold text-text-main/85">Usuarios fijos</h3>
+      <p class="max-w-xs text-center text-sm text-text-main/50">
+        El sistema solo admite las cuentas de administrador y vendedor configuradas en el servidor.
+      </p>
+    </section>
   </section>
 </div>

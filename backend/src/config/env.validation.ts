@@ -21,6 +21,13 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     'SUPABASE_JWT_SECRET',
     'JWT_REFRESH_SECRET',
     'JWT_EXPIRES_IN',
+    // Cuentas fijas del sistema (solo admin y vendedor)
+    'AUTH_ADMIN_USERNAME',
+    'AUTH_ADMIN_PASSWORD',
+    'AUTH_ADMIN_NOMBRE',
+    'AUTH_VENDEDOR_USERNAME',
+    'AUTH_VENDEDOR_PASSWORD',
+    'AUTH_VENDEDOR_NOMBRE',
   ] as const;
 
   const missing = required.filter((key) => {

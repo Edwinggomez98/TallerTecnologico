@@ -8,6 +8,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Usuario } from '../entities/usuario.entity';
 import { TokenBlacklist } from '../entities/token-blacklist.entity';
 import { JwtStrategy } from './jwt.strategy';
+import { UsuariosFijosService } from './usuarios-fijos.service';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { JwtStrategy } from './jwt.strategy';
   providers: [
     AuthService,
     JwtStrategy,
+    UsuariosFijosService,
     {
       provide: 'JWT_REFRESH_SECRET',
       useFactory: (configService: ConfigService) =>
