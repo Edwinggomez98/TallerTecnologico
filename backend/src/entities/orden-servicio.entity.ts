@@ -14,6 +14,8 @@ import { Usuario } from './usuario.entity';
 import { ServicioRepuesto } from './servicio-repuesto.entity';
 
 @Entity('ordenes_servicio')
+@Index('idx_ordenes_servicio_created', ['createdAt'], { synchronize: false } as any)
+@Index('idx_ordenes_servicio_tecnico', ['tecnicoId'], { synchronize: false } as any)
 export class OrdenServicio {
   @PrimaryGeneratedColumn('uuid')
   id: string;

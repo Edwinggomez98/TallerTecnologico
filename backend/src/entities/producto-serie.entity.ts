@@ -10,6 +10,7 @@ import {
 import { Producto } from './producto.entity';
 
 @Entity('productos_series')
+@Index('idx_productos_series_producto_estado', ['productoId', 'estado'], { synchronize: false } as any)
 export class ProductoSerie {
   @PrimaryGeneratedColumn('uuid')
   id: string;

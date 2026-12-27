@@ -7,7 +7,7 @@ export class Usuario {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ length: 50, unique: true })
+  @Column({ length: 255, unique: true })
   username: string;
 
   @Column({ name: 'password_hash', length: 255, select: false, nullable: true })

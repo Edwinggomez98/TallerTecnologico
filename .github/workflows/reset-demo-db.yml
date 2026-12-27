@@ -1,0 +1,45 @@
+name: Reset demo database (weekly seed)
+
+on:
+  # Todos los lunes a las 04:00 UTC
+  schedule:
+    - cron: '0 4 * * 1'
+  # Permite ejecutarlo manualmente desde la pestaña Actions
+  workflow_dispatch:
+
+concurrency:
+  group: reset-demo-db
+  cancel-in-progress: false
+
+jobs:
+  reset-seed:
+    name: Restaurar seed de la base de datos
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci --ignore-scripts
+
+      - name: Restaurar seed y revertir cambios de datos
+        working-directory: backend
+        env:
+          # Secret obligatorio del repositorio: connection string de PostgreSQL
+          # (ej. postgresql://postgres:<password>@<host>:5432/postgres?sslmode=require)
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Configuración TLS opcional (repository variables). Por defecto usa
+          # la CA de Supabase incluida en backend/database/.
+          DB_SSL: ${{ vars.DB_SSL || 'true' }}
+          DB_SSL_CA_FILE: ${{ vars.DB_SSL_CA_FILE || 'database/supabase-ca-2021.pem' }}
+          DB_SSL_REJECT_UNAUTHORIZED: ${{ vars.DB_SSL_REJECT_UNAUTHORIZED || 'true' }}
+        run: npm run db:reset

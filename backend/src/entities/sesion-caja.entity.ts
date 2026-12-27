@@ -6,12 +6,17 @@ import {
   ManyToOne,
   OneToMany,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Usuario } from './usuario.entity';
 import { EstadoCaja } from './enums';
 import { MovimientoCaja } from './movimiento-caja.entity';
 
 @Entity('sesiones_caja')
+@Index('idx_sesiones_caja_una_abierta', ['estado'], { synchronize: false, unique: true, where: "\"estado\" = 'ABIERTA'" } as any)
+@Index('idx_sesiones_caja_fecha_apertura', ['fechaApertura'], { synchronize: false } as any)
+@Index('idx_sesiones_caja_estado_apertura', ['estado', 'fechaApertura'], { synchronize: false } as any)
+@Index('idx_sesiones_caja_estado_cierre', ['estado', 'fechaCierre'], { synchronize: false } as any)
 export class SesionCaja {
   @PrimaryGeneratedColumn('uuid')
   id: string;

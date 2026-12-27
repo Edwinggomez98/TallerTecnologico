@@ -18,6 +18,9 @@ import { Moneda, TipoDeuda } from "./enums";
  * registrar el pago como movimiento de caja.
  */
 @Entity("deudas")
+@Index("idx_deudas_fecha_created", ['fecha', 'createdAt'], { synchronize: false } as any)
+@Index("idx_deudas_saldada_fecha", ['saldada', 'fecha'], { synchronize: false } as any)
+@Index("idx_deudas_usuario", ['usuarioId'], { synchronize: false } as any)
 export class Deuda {
   @PrimaryGeneratedColumn("uuid")
   id: string;

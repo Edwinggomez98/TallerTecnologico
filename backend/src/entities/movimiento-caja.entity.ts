@@ -12,6 +12,11 @@ import { Usuario } from './usuario.entity';
 import { TipoMovimiento, Moneda, MetodoPago, DireccionMovimiento } from './enums';
 
 @Entity('movimientos_caja')
+@Index('idx_movimientos_caja_created_at', ['createdAt'], { synchronize: false } as any)
+@Index('idx_movimientos_caja_direccion', ['direccion'], { synchronize: false } as any)
+@Index('idx_movimientos_caja_sesion_created', ['sesionCajaId', 'createdAt'], { synchronize: false } as any)
+@Index('idx_movimientos_caja_usuario_created', ['usuarioId', 'createdAt'], { synchronize: false } as any)
+@Index('idx_movimientos_caja_referencia', ['referenciaId', 'createdAt'], { synchronize: false } as any)
 export class MovimientoCaja {
   @PrimaryGeneratedColumn('uuid')
   id: string;

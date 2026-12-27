@@ -4,11 +4,14 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { OrdenServicio } from './orden-servicio.entity';
 import { Producto } from './producto.entity';
 
 @Entity('servicio_repuestos')
+@Index('idx_servicio_repuestos_orden', ['ordenServicioId'], { synchronize: false } as any)
+@Index('idx_servicio_repuestos_producto', ['productoId'], { synchronize: false } as any)
 export class ServicioRepuesto {
   @PrimaryGeneratedColumn('uuid')
   id: string;

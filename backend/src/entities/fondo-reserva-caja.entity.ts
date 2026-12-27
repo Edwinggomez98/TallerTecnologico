@@ -12,19 +12,21 @@ import {
  * Fondo de reserva de caja: acumula un porcentaje de los ingresos por mes calendario.
  */
 @Entity('fondo_reserva_caja')
-@Unique(['mes', 'anio']) // Un solo registro por mes/año
+@Unique(['mes', 'anio'])
+// Un solo registro por mes/año
+@Index('idx_fondo_reserva_caja_anio_mes', ['anio', 'mes'], { synchronize: false } as any)
 export class FondoReservaCaja {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   /** Mes calendario (1-12) */
   @Column({ type: 'int' })
-  @Index()
+  @Index('idx_fondo_reserva_caja_mes')
   mes: number;
 
   /** Año calendario */
   @Column({ type: 'int' })
-  @Index()
+  @Index('idx_fondo_reserva_caja_anio')
   anio: number;
 
   /** Total acumulado en USD (moneda base) */

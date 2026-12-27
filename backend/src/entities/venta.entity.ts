@@ -14,6 +14,8 @@ import { VentaDetalle } from './venta-detalle.entity';
 import { Moneda } from './enums';
 
 @Entity('ventas')
+@Index('idx_ventas_sesion_created', ['sesionCajaId', 'createdAt'], { synchronize: false } as any)
+@Index('idx_ventas_usuario_created', ['usuarioId', 'createdAt'], { synchronize: false } as any)
 export class Venta {
   @PrimaryGeneratedColumn('uuid')
   id: string;

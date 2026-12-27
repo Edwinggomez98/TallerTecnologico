@@ -16,8 +16,7 @@ import { getCaracasNow, caracasTimestamptzTransformer } from '../common/utils/ti
  * No incluye precios, montos, ni otros datos financieros.
  */
 @Entity('flujo_clientes')
-@Index(['createdAt'])
-@Index(['usuarioId'])
+@Index('idx_flujo_clientes_created_at', ['createdAt'])
 export class FlujoCliente {
   @PrimaryGeneratedColumn('uuid')
   id: string;
