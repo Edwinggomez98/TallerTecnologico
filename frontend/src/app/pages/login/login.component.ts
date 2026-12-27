@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { environment } from '../../../environments/environment';
 
 /** Mensajes que rotan mientras el backend (Render) termina de despertar. */
 const WAKE_UP_MESSAGES = [
@@ -36,6 +37,11 @@ export class LoginComponent implements OnDestroy {
   password = '';
   showPassword = false;
   isLoading = false;
+
+  /** Muestra los botones de acceso rápido (NG_APP_DEMO_LOGIN=true). */
+  readonly demoLoginEnabled = environment.demoLogin;
+  /** Rol que se está autenticando con el botón de demo (para el spinner). */
+  demoLoadingRole: 'admin' | 'vendedor' | null = null;
 
   /** Mensaje actual mostrado mientras el backend despierta. */
   wakeUpMessage = '';
@@ -91,6 +97,40 @@ export class LoginComponent implements OnDestroy {
     });
   }
 
+  /** Acceso rápido de demostración: el backend usa las credenciales de su env. */
+  demoLogin(role: 'admin' | 'vendedor'): void {
+    if (this.isLoading) {
+      return;
+    }
+
+    this.isLoading = true;
+    this.demoLoadingRole = role;
+    this.startWakeUpMessages();
+
+    this.authService.demoLogin(role).subscribe({
+      next: () => {
+        this.finishLoading();
+        this.router.navigate(['/dashboard']);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.finishLoading();
+        if (error.status === 404 || error.status === 403) {
+          this.notificationService.show(
+            'El acceso rápido de demostración está desactivado en el servidor.',
+            'error'
+          );
+        } else if (error.status === 0 || error.status >= 500) {
+          this.notificationService.show(
+            'El servidor aún está despertando o no responde. Inténtalo de nuevo en unos segundos.',
+            'error'
+          );
+        } else {
+          this.notificationService.show('No se pudo iniciar sesión de demostración', 'error');
+        }
+      }
+    });
+  }
+
   private startWakeUpMessages(): void {
     this.clearWakeUpTimers();
     this.showWakeUpMessage = false;
@@ -111,6 +151,7 @@ export class LoginComponent implements OnDestroy {
 
   private finishLoading(): void {
     this.isLoading = false;
+    this.demoLoadingRole = null;
     this.clearWakeUpTimers();
     this.showWakeUpMessage = false;
     this.wakeUpMessage = '';

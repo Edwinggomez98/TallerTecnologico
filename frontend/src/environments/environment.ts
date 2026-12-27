@@ -8,4 +8,5 @@ export const environment = {
   apiPrefix: "api",
   backendUrl: "http://localhost:3000",
   frontendOrigin: "http://localhost:4200",
+  demoLogin: false,
 };

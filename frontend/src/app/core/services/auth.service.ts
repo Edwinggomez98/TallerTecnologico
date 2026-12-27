@@ -47,6 +47,20 @@ export class AuthService {
     );
   }
 
+  /**
+   * Acceso rápido de demostración: el backend usa las cuentas fijas definidas
+   * en su entorno (AUTH_ADMIN_* / AUTH_VENDEDOR_*). El frontend solo indica el rol.
+   */
+  demoLogin(role: 'admin' | 'vendedor'): Observable<any> {
+    return this.api.post('auth/demo-login', { role }).pipe(
+      tap((response: any) => {
+        if (response.user) {
+          this.currentUser.set(response.user);
+        }
+      })
+    );
+  }
+
   /** H-3: logout del lado del servidor — revoca el refresh token y limpia cookies. */
   logout(): Observable<any> {
     return this.api.post('auth/logout', {}).pipe(

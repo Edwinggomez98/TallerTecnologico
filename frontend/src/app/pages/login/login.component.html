@@ -139,6 +139,36 @@
             <span class="wake-up__text">{{ wakeUpMessage }}</span>
           </div>
         }
+
+        @if (demoLoginEnabled) {
+          <div class="demo-login">
+            <div class="demo-login__divider"><span>o acceso rápido de demo</span></div>
+            <div class="demo-login__actions">
+              <button
+                type="button"
+                class="demo-btn"
+                (click)="demoLogin('admin')"
+                [disabled]="isLoading"
+              >
+                @if (demoLoadingRole === 'admin') {
+                  <span class="demo-btn__spinner" aria-hidden="true"></span>
+                }
+                <span>{{ demoLoadingRole === 'admin' ? 'Entrando…' : 'Admin' }}</span>
+              </button>
+              <button
+                type="button"
+                class="demo-btn"
+                (click)="demoLogin('vendedor')"
+                [disabled]="isLoading"
+              >
+                @if (demoLoadingRole === 'vendedor') {
+                  <span class="demo-btn__spinner" aria-hidden="true"></span>
+                }
+                <span>{{ demoLoadingRole === 'vendedor' ? 'Entrando…' : 'Vendedor' }}</span>
+              </button>
+            </div>
+          </div>
+        }
       </form>
     </div>
   </main>

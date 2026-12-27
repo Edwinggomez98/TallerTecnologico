@@ -8,4 +8,5 @@ export const environment = {
   apiPrefix: "api",
   backendUrl: "https://api.yourapp.com",
   frontendOrigin: "https://yourapp.com",
+  demoLogin: false,
 };

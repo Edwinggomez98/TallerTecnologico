@@ -72,6 +72,9 @@ const frontendHost = req('NG_APP_HOST', 'localhost');
 const prodBackendProtocol = req('NG_APP_BACKEND_PROTOCOL_PROD', null) ?? backendProtocol;
 const prodBackendHost = req('NG_APP_BACKEND_HOST_PROD', null) ?? backendHost;
 const prodFrontendOrigin = req('NG_APP_FRONTEND_ORIGIN_PROD', null);
+// Solo muestra los botones de acceso rápido; el backend debe tener
+// DEMO_LOGIN_ENABLED=true. No contiene secretos.
+const demoLogin = (env.NG_APP_DEMO_LOGIN ?? 'false').trim().toLowerCase() === 'true';
 
 const backendTarget = `${backendProtocol}://${backendHost}:${backendPort}`;
 const backendTargetProd = `${prodBackendProtocol}://${prodBackendHost}`;
@@ -87,6 +90,7 @@ export const environment = {
   apiPrefix: ${JSON.stringify(apiPrefix)},
   backendUrl: ${JSON.stringify(backendTarget)},
   frontendOrigin: ${JSON.stringify(`http://${frontendHost}:${frontendPort}`)},
+  demoLogin: ${JSON.stringify(demoLogin)},
 };
 `;
 
@@ -100,6 +104,7 @@ export const environment = {
   apiPrefix: ${JSON.stringify(apiPrefix)},
   backendUrl: ${JSON.stringify(prodBackendHost === backendHost && prodBackendProtocol === backendProtocol ? backendTarget : backendTargetProd)},
   frontendOrigin: ${JSON.stringify(prodFrontendOrigin ?? `http://${frontendHost}:${frontendPort}`)},
+  demoLogin: ${JSON.stringify(demoLogin)},
 };
 `;
 

@@ -8,11 +8,14 @@ import {
   Req,
   Res,
   ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ConfigService } from '@nestjs/config';
 import { Response, Request as ExpressRequest } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { DemoLoginDto } from './dto/demo-login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -21,7 +24,10 @@ import { REFRESH_TOKEN_COOKIE } from './cookie.constants';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } }) // 5 attempts per minute
@@ -33,6 +39,27 @@ export class AuthController {
   ) {
     const ip = req.ip ?? 'unknown';
     return this.authService.login(loginDto, res, ip);
+  }
+
+  /**
+   * Login rápido de demostración: usa las cuentas fijas configuradas en el
+   * backend (AUTH_ADMIN_* / AUTH_VENDEDOR_*) sin exponer contraseñas en el
+   * frontend. Deshabilitado por defecto; solo responde si
+   * DEMO_LOGIN_ENABLED=true.
+   */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('demo-login')
+  async demoLogin(
+    @Body() dto: DemoLoginDto,
+    @Res({ passthrough: true }) res: Response,
+    @Req() req: ExpressRequest,
+  ) {
+    if (this.configService.get<string>('DEMO_LOGIN_ENABLED') !== 'true') {
+      throw new NotFoundException('Acceso rápido de demostración deshabilitado');
+    }
+    const ip = req.ip ?? 'unknown';
+    return this.authService.demoLogin(dto, res, ip);
   }
 
   @Public()

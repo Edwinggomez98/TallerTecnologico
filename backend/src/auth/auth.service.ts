@@ -122,6 +122,26 @@ export class AuthService {
   }
 
   /**
+   * Login rápido de demostración para una de las dos cuentas fijas.
+   * Las credenciales viven SOLO en el backend (AUTH_*); el frontend únicamente
+   * envía el rol. El endpoint está gateado por DEMO_LOGIN_ENABLED en el
+   * controller.
+   */
+  async demoLogin(dto: { role: 'admin' | 'vendedor' }, res: Response, ip: string) {
+    const envPrefix = dto.role === 'admin' ? 'AUTH_ADMIN' : 'AUTH_VENDEDOR';
+    const username = (this.configService.get<string>(`${envPrefix}_USERNAME`) ?? '')
+      .trim()
+      .toLowerCase();
+    const password = this.configService.get<string>(`${envPrefix}_PASSWORD`) ?? '';
+
+    if (!username || !password) {
+      throw new UnauthorizedException('Cuenta de demostración no configurada');
+    }
+
+    return this.login({ username, password }, res, ip);
+  }
+
+  /**
    * C-1 + C-2: el refresh token llega SOLO vía cookie HttpOnly.
    * Rotación: cada uso revoca el token anterior e emite uno nuevo.
    * Si un token ya revocado se reutiliza → posible robo → se cierra la sesión.
