@@ -16,7 +16,6 @@ import { Response, Request as ExpressRequest } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { DemoLoginDto } from './dto/demo-login.dto';
-import { ChangePasswordDto } from './dto/change-password.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Public } from './jwt-auth.guard';
@@ -83,11 +82,16 @@ export class AuthController {
     return this.authService.getCurrentUser(req.user.userId);
   }
 
+  /**
+   * El cambio de contraseña está deshabilitado: las dos cuentas fijas se
+   * sincronizan al arrancar desde AUTH_ADMIN_* / AUTH_VENDEDOR_* del servidor.
+   */
   @UseGuards(JwtAuthGuard)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } }) // M-2: evitar fuerza bruta de cambio de password
   @Post('change-password')
-  async changePassword(@Body() dto: ChangePasswordDto, @Request() req: any) {
-    return this.authService.changePassword(req.user.userId, dto);
+  async changePassword(): Promise<never> {
+    throw new ForbiddenException(
+      'El cambio de contraseña está deshabilitado. Las credenciales se gestionan en las variables de entorno del servidor.',
+    );
   }
 
   /**

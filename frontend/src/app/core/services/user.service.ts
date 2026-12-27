@@ -13,14 +13,6 @@ export class UserService {
     return this.api.post('auth/register', user);
   }
 
-  changePassword(body: {
-    currentPassword: string;
-    newPassword: string;
-    confirmPassword: string;
-  }): Observable<any> {
-    return this.api.post('auth/change-password', body);
-  }
-
   getUsers(): Observable<any[]> {
     return this.api.get('users');
   }
