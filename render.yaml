@@ -3,8 +3,10 @@ services:
     name: click-tecnologico-backend
     runtime: node
     rootDir: backend
-    buildCommand: yarn install && yarn build
-    startCommand: node dist/main
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod
     envVars:
+      - key: NODE_VERSION
+        value: "20"
       - key: NPM_CONFIG_PRODUCTION
         value: "false"

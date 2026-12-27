@@ -35,11 +35,13 @@ jobs:
         working-directory: backend
         env:
           # Secret obligatorio del repositorio: connection string de PostgreSQL
-          # (ej. postgresql://postgres:<password>@<host>:5432/postgres?sslmode=require)
+          # (Neon: postgresql://usuario:password@ep-xxx.region.aws.neon.tech/neondatabase?sslmode=require)
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          # Configuración TLS opcional (repository variables). Por defecto usa
-          # la CA de Supabase incluida en backend/database/.
+          # Configuración TLS opcional (repository variables). Compatible con
+          # Neon: TLS cifrado sin exigir CA propia. Si usas Supabase y quieres
+          # verificación estricta, define DB_SSL_CA_FILE=database/supabase-ca-2021.pem
+          # y DB_SSL_REJECT_UNAUTHORIZED=true.
           DB_SSL: ${{ vars.DB_SSL || 'true' }}
-          DB_SSL_CA_FILE: ${{ vars.DB_SSL_CA_FILE || 'database/supabase-ca-2021.pem' }}
-          DB_SSL_REJECT_UNAUTHORIZED: ${{ vars.DB_SSL_REJECT_UNAUTHORIZED || 'true' }}
+          DB_SSL_CA_FILE: ${{ vars.DB_SSL_CA_FILE }}
+          DB_SSL_REJECT_UNAUTHORIZED: ${{ vars.DB_SSL_REJECT_UNAUTHORIZED || 'false' }}
         run: npm run db:reset
