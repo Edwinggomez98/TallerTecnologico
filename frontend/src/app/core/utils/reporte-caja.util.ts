@@ -91,10 +91,9 @@ export function esSalidaDistribucionUtilidad(
 
 /** Diccionario de alias → nombre canónico. Claves en minúsculas y sin espacios extra. */
 const ALIAS_CONTRAPARTE: Record<string, string> = {
-  cliente a: 'Cliente A',
-  cliente ae: 'Cliente A',
+  'cliente a': 'Cliente A',
+  'cliente ae': 'Cliente A',
   'proveedor a': 'Proveedor A',
-  proveedor a: 'Proveedor A',
   'propietario gomez': 'Propietario',
 };
 

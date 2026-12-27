@@ -362,6 +362,53 @@
   }
 }
 
+/* ---- Mensaje de espera (backend despertando) ---- */
+.wake-up {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  background: rgb(var(--color-primary) / 0.1);
+  border: 1px solid rgb(var(--color-primary) / 0.25);
+  color: rgb(var(--color-text-main) / 0.85);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  animation: wake-up-in 0.25s ease-out;
+}
+
+.wake-up__icon {
+  flex-shrink: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  animation: wake-up-bob 1.8s ease-in-out infinite;
+}
+
+.wake-up__text {
+  flex: 1;
+}
+
+@keyframes wake-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wake-up-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(4deg);
+  }
+}
+
 /* ---- Tablet+ : more breathing room ---- */
 @media (min-width: 480px) {
   .form-panel {
@@ -426,7 +473,9 @@
   .btn,
   .field__input,
   .btn__arrow,
-  .btn__spinner {
+  .btn__spinner,
+  .wake-up,
+  .wake-up__icon {
     transition: none;
     animation: none;
   }

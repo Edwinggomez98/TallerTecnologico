@@ -132,6 +132,13 @@
             </svg>
           }
         </button>
+
+        @if (showWakeUpMessage) {
+          <div class="wake-up" role="status" aria-live="polite">
+            <span class="wake-up__icon" aria-hidden="true">☕</span>
+            <span class="wake-up__text">{{ wakeUpMessage }}</span>
+          </div>
+        }
       </form>
     </div>
   </main>
